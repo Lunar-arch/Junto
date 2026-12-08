@@ -3,8 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import type { HostConfig } from '@/networking/host';
 
 const hostKey = 'hermex.host';
+const envBaseURL = process.env.EXPO_PUBLIC_HOST_URL;
+const envToken = process.env.EXPO_PUBLIC_HOST_TOKEN;
 
 export async function loadHost(): Promise<HostConfig | null> {
+  if (envBaseURL) {
+    return { baseURL: envBaseURL.replace(/\/+$/, ''), token: envToken || undefined };
+  }
   const raw = await SecureStore.getItemAsync(hostKey);
   if (!raw) return null;
   try {

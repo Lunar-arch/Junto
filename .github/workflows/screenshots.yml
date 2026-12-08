@@ -1,0 +1,134 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  ios:
+    name: iOS screenshots
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_HOST_URL: http://127.0.0.1:9199
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Start stub host
+        run: |
+          node tools/mock-host/server.mjs > "$RUNNER_TEMP/mock-host.log" 2>&1 &
+          sleep 1
+          curl -fsS http://127.0.0.1:9199/api/health
+
+      - name: Generate native project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -workspace ios/HermexRN.xcworkspace \
+            -scheme HermexRN \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Boot simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Install app
+        run: |
+          xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/HermexRN.app"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Capture screens
+        run: maestro test .maestro/screens.yaml --device "$SIM_UDID"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-ios
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+
+  android:
+    name: Android screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_HOST_URL: http://10.0.2.2:9199
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Generate native project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Start stub host
+        run: |
+          node tools/mock-host/server.mjs > /tmp/mock-host.log 2>&1 &
+          sleep 1
+          curl -fsS http://127.0.0.1:9199/api/health
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run emulator and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            maestro test .maestro/screens.yaml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-android
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 14

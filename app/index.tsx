@@ -19,6 +19,7 @@ import { colors, radii } from '@/theme/tokens';
 
 export default function SessionsScreen() {
   const router = useRouter();
+  const envHost = Boolean(process.env.EXPO_PUBLIC_HOST_URL);
   const [host, setHost] = useState<HostConfig | null>(null);
   const [hostDraft, setHostDraft] = useState('');
   const [tokenDraft, setTokenDraft] = useState('');
@@ -85,38 +86,40 @@ export default function SessionsScreen() {
         <Text style={styles.subtitle}>Connect to your Hermes server</Text>
       </View>
 
-      <GlassSurface style={styles.connectCard}>
-        <TextInput
-          value={hostDraft}
-          onChangeText={setHostDraft}
-          placeholder="https://your-host.tailnet.ts.net"
-          placeholderTextColor={colors.textSecondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          style={styles.input}
-        />
-        <TextInput
-          value={tokenDraft}
-          onChangeText={setTokenDraft}
-          placeholder="Access token (optional)"
-          placeholderTextColor={colors.textSecondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry
-          style={styles.input}
-        />
-        <View style={styles.row}>
-          <Pressable onPress={connect} style={styles.primaryButton}>
-            <Text style={styles.primaryLabel}>Connect</Text>
-          </Pressable>
-          {host ? (
-            <Pressable onPress={disconnect} style={styles.secondaryButton}>
-              <Text style={styles.secondaryLabel}>Clear</Text>
+      {envHost ? null : (
+        <GlassSurface style={styles.connectCard}>
+          <TextInput
+            value={hostDraft}
+            onChangeText={setHostDraft}
+            placeholder="https://your-host.tailnet.ts.net"
+            placeholderTextColor={colors.textSecondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={styles.input}
+          />
+          <TextInput
+            value={tokenDraft}
+            onChangeText={setTokenDraft}
+            placeholder="Access token (optional)"
+            placeholderTextColor={colors.textSecondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={styles.input}
+          />
+          <View style={styles.row}>
+            <Pressable onPress={connect} style={styles.primaryButton}>
+              <Text style={styles.primaryLabel}>Connect</Text>
             </Pressable>
-          ) : null}
-        </View>
-      </GlassSurface>
+            {host ? (
+              <Pressable onPress={disconnect} style={styles.secondaryButton}>
+                <Text style={styles.secondaryLabel}>Clear</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </GlassSurface>
+      )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}

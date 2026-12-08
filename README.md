@@ -45,6 +45,40 @@ npx expo start
 
 iOS builds need Xcode 26.4+ (Expo SDK 58). Android builds need JDK 17 and the Android SDK. Neither is guaranteed on every Mac, which is why CI builds both.
 
+Set `EXPO_PUBLIC_HOST_URL` (and optionally `EXPO_PUBLIC_HOST_TOKEN`) at bundle time to skip onboarding and point at a fixed host — that is how the screenshot jobs seed a stub server.
+
+## EAS development builds
+
+The dev client is installed as a dependency; the cloud build carries the native modules Expo Go doesn't bundle (voice, etc.).
+
+One-time setup, run interactively with your Expo account:
+
+```sh
+npx eas-cli login
+npx eas-cli init            # links the project and writes extra.eas.projectId
+npx eas-cli device:create   # registers the iPhone for internal installs
+```
+
+Then:
+
+```sh
+npm run dev:ios       # eas build --profile development --platform ios
+npm run dev:android   # eas build --profile development --platform android
+```
+
+Profiles live in `eas.json`: `development` (dev client, internal), `preview` (internal), `production` (store). iOS signing is handled by EAS; on the free tier, builds are queued and limited per month.
+
+## Screenshots in CI
+
+`.github/workflows/screenshots.yml` builds both platforms against a stub host and captures every page with Maestro:
+
+- `tools/mock-host/server.mjs` — dependency-free Node server implementing the REST routes the app reads (`/api/sessions`, `/api/sessions/{id}/messages`, `/api/profiles/active`, a stub socket ticket).
+- `.maestro/screens.yaml` — launches the app, waits for the session list, screenshots it, opens a chat, screenshots that.
+- iOS job: Release simulator build on `macos-26`, boots a simulator, installs the `.app`, runs Maestro, uploads `screenshots/`.
+- Android job: Release APK on `ubuntu-latest`, boots an emulator via `reactivecircus/android-emulator-runner`, runs the same flow.
+
+To cover a new page, add a `takeScreenshot: screenshots/<name>` step to the flow (or a new YAML in `.maestro/`). The stub host returns two sessions so list and chat both render.
+
 ## CI
 
 - `ci.yml`: TypeScript check on every push and PR.

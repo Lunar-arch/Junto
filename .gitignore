@@ -3,6 +3,7 @@ node_modules/
 dist/
 ios/
 android/
+screenshots/
 *.log
 .DS_Store
 expo-env.d.ts

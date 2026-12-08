@@ -1,0 +1,14 @@
+appId: com.nathanbarcroft.hermexrn
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Design review"
+    timeout: 20000
+- takeScreenshot: screenshots/sessions
+- tapOn: "Design review"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/chat
