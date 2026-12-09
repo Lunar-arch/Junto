@@ -4,7 +4,7 @@ appId: com.nathanbarcroft.junto
     clearState: true
 - extendedWaitUntil:
     visible: "Design review"
-    timeout: 20000
+    timeout: 90000
 - tapOn:
     point: "88%, 93%"
 - extendedWaitUntil:

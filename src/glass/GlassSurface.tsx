@@ -66,12 +66,14 @@ export function GlassSurface({
         style,
       ]}
     >
-      <BlurView
-        intensity={Platform.OS === 'android' ? 60 : 55}
-        tint={theme.glassTint}
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: 'transparent' }]}
-      />
+      {Platform.OS === 'ios' ? (
+        <BlurView
+          intensity={55}
+          tint={theme.glassTint}
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'transparent' }]}
+        />
+      ) : null}
       {children}
     </View>
   );
