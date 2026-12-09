@@ -135,8 +135,9 @@ export class HermesGateway {
   }
 
   private async mintTicket(socketName: string): Promise<string> {
-    const query = new URLSearchParams({ socket: socketName });
-    if (this.host.profile) query.set('profile', this.host.profile);
+    const params = [`socket=${encodeURIComponent(socketName)}`];
+    if (this.host.profile) params.push(`profile=${encodeURIComponent(this.host.profile)}`);
+    const query = params.join('&');
     const response = await fetch(`${this.host.baseURL}/api/webapp/socket-ticket?${query}`, {
       method: 'POST',
       headers: authHeaders(this.host),

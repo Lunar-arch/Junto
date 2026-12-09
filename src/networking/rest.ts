@@ -22,13 +22,16 @@ export async function listSessions(
   host: HostConfig,
   options: { limit?: number; offset?: number; profile?: string } = {}
 ): Promise<SessionPage> {
-  const query = new URLSearchParams({
+  const params: Record<string, string> = {
     limit: String(options.limit ?? 20),
     offset: String(options.offset ?? 0),
     order: 'recent',
-  });
+  };
   const profile = options.profile ?? host.profile;
-  if (profile) query.set('profile', profile);
+  if (profile) params.profile = profile;
+  const query = Object.entries(params)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&');
 
   const response = await fetch(`${host.baseURL}/api/sessions?${query}`, {
     headers: authHeaders(host),
@@ -48,9 +51,8 @@ export async function getSessionMessages(
   sessionID: string,
   profile?: string
 ): Promise<unknown[]> {
-  const query = new URLSearchParams();
   const effectiveProfile = profile ?? host.profile;
-  if (effectiveProfile) query.set('profile', effectiveProfile);
+  const query = effectiveProfile ? `profile=${encodeURIComponent(effectiveProfile)}` : '';
 
   const response = await fetch(
     `${host.baseURL}/api/sessions/${encodeURIComponent(sessionID)}/messages?${query}`,
