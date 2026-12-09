@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "HermexRN",
-    "slug": "hermex-rn",
-    "scheme": "hermexrn",
+    "name": "Junto",
+    "slug": "junto",
+    "scheme": "junto",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nathanbarcroft.hermexrn"
+      "bundleIdentifier": "com.nathanbarcroft.junto"
     },
     "android": {
-      "package": "com.nathanbarcroft.hermexrn"
+      "package": "com.nathanbarcroft.junto"
     },
     "plugins": [
       "expo-router",

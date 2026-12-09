@@ -1,4 +1,4 @@
-appId: com.nathanbarcroft.hermexrn
+appId: com.nathanbarcroft.junto
 ---
 - launchApp:
     clearState: true
@@ -6,9 +6,8 @@ appId: com.nathanbarcroft.hermexrn
     visible: "Design review"
     timeout: 20000
 - takeScreenshot: screenshots/sessions
-- tapOn: "Design review"
-- extendedWaitUntil:
-    visible: "Message"
-    timeout: 20000
+- swipe:
+    start: 50%, 60%
+    end: 50%, 56%
 - waitForAnimationToEnd
-- takeScreenshot: screenshots/chat
+- takeScreenshot: screenshots/sessions-scrolled

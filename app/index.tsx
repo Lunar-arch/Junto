@@ -82,8 +82,20 @@ export default function SessionsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Host</Text>
-        <Text style={styles.subtitle}>Connect to your Hermes server</Text>
+        <Text style={styles.title}>Junto</Text>
+        <Text style={styles.subtitle}>A little dot for your Hermes gateway</Text>
+      </View>
+
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+          style={styles.primaryButton}
+        >
+          <Text style={styles.primaryLabel}>New chat</Text>
+        </Pressable>
+        <Pressable onPress={() => router.push('/voice')} style={styles.secondaryButton}>
+          <Text style={styles.secondaryLabel}>Voice</Text>
+        </Pressable>
       </View>
 
       {envHost ? null : (
@@ -169,6 +181,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   row: { flexDirection: 'row', gap: 10 },
+  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
   primaryButton: {
     flex: 1,
     backgroundColor: colors.accent,

@@ -1,0 +1,13 @@
+appId: com.nathanbarcroft.junto
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Long thread"
+    timeout: 20000
+- tapOn: "Long thread"
+- extendedWaitUntil:
+    visible: "session list header"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/chat-long

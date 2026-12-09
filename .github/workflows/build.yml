@@ -31,8 +31,8 @@ jobs:
       - name: Build
         run: |
           xcodebuild \
-            -workspace ios/HermexRN.xcworkspace \
-            -scheme HermexRN \
+            -workspace ios/Junto.xcworkspace \
+            -scheme Junto \
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hermex-rn-ios-simulator
-          path: ${{ runner.temp }}/build/Build/Products/Debug-iphonesimulator/HermexRN.app
+          path: ${{ runner.temp }}/build/Build/Products/Debug-iphonesimulator/Junto.app
           retention-days: 14
 
   android:

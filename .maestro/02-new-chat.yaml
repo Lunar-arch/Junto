@@ -1,0 +1,12 @@
+appId: com.nathanbarcroft.junto
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New chat"
+    timeout: 20000
+- tapOn: "New chat"
+- extendedWaitUntil:
+    visible: "Say something to Junto"
+    timeout: 20000
+- takeScreenshot: screenshots/chat-new

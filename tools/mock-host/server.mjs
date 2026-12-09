@@ -2,50 +2,114 @@
 import http from 'node:http';
 
 const port = Number(process.env.MOCK_HOST_PORT ?? 9199);
+const now = Date.now() / 1000;
 
 const sessions = [
-  {
-    session_id: 'stub-design-review',
-    title: 'Design review',
-    profile: 'default',
-    message_count: 4,
-    created_at: Date.now() / 1000 - 3600,
-    updated_at: Date.now() / 1000 - 120,
-    archived: false,
-    pinned: false,
-  },
-  {
-    session_id: 'stub-voice-notes',
-    title: 'Voice mode notes',
-    profile: 'default',
-    message_count: 2,
-    created_at: Date.now() / 1000 - 7200,
-    updated_at: Date.now() / 1000 - 3600,
-    archived: false,
-    pinned: false,
-  },
+  ['stub-design-review', 'Design review', 4, 120],
+  ['stub-long-chat', 'Long thread', 22, 900],
+  ['stub-voice-notes', 'Voice mode notes', 2, 3600],
+  ['stub-kanban', 'Kanban sweep', 6, 5400],
+  ['stub-cron', 'Cron audit', 3, 7200],
+  ['stub-models', 'Model routing', 8, 8800],
+  ['stub-french', 'French oral prep', 5, 10400],
+  ['stub-physics', 'Physics lab writeup', 7, 12600],
+  ['stub-essay', 'College essay notes', 4, 14800],
+  ['stub-drive', 'Drive uploads', 2, 17000],
+  ['stub-tunnel', 'Tunnel check', 3, 19200],
+  ['stub-widgets', 'Widget preview', 5, 21400],
+].map(([session_id, title, message_count, age]) => ({
+  session_id,
+  title,
+  profile: 'default',
+  message_count,
+  created_at: now - age - 600,
+  updated_at: now - age,
+  archived: false,
+  pinned: false,
+}));
+
+const longThread = [
+  ['user', 'I want the session list header to feel like it belongs to the dot.'],
+  ['assistant', 'Then the dot should sit in the band itself, at the same baseline as the search pill, and the band should pin once the list scrolls a little.'],
+  ['user', 'Make it fixed, not sticky.'],
+  ['assistant', 'Fixed it is: one band above the list, a gradient scrim under it, and rows ghost through the fade.'],
+  ['user', 'Now the dot is too far down.'],
+  ['assistant', 'Trimmed the top padding to two points so its top edge sits at the notch.'],
+  ['user', 'Add padding below it, the transparency makes it look tighter than it is.'],
+  ['assistant', 'Doubled the bottom padding to twelve points.'],
+  ['user', 'The eyes are too far apart.'],
+  ['assistant', 'Eye centres moved from 0.069 to 0.052 in eye space, seventy-five percent of the original spacing.'],
+  ['user', 'Can he look at my finger while I drag?'],
+  ['assistant', 'Press starts a scale to 1.22, dragging maps your finger to gaze, release holds the stare for five seconds and then eases back.'],
+  ['user', 'It jumps when the five seconds end.'],
+  ['assistant', 'The blend now starts from the smoothed stare pose instead of the raw idle pose, so the return is continuous.'],
+  ['user', 'Voice mode should fade the dot down when it opens.'],
+  ['assistant', 'The chat dot scales to 0.3 and fades before the cover appears, and the voice orb scales up from 0.254 with a fade in.'],
+  ['user', 'Reading in voice mode wraps lines early.'],
+  ['assistant', 'Column count now comes from the measured average glyph width at title three, not a fixed nine point four.'],
+  ['user', 'Max pitch and yaw to twenty-five.'],
+  ['assistant', 'Both uniforms are twenty-five degrees now.'],
+  ['user', 'And on-device means both speech directions.'],
+  ['assistant', 'On-device uses Apple recognition and Apple synthesis; the server route streams from the host and falls back to upload.'],
 ];
 
-const messagesBySession = {
+const shortThreads = {
   'stub-design-review': [
-    { message_id: 'm1', role: 'user', content: 'Can you sketch the new session header?' },
-    {
-      message_id: 'm2',
-      role: 'assistant',
-      content: 'Here is a first pass: a fixed band with the dot, the search pill, and a gradient scrim so rows ghost underneath.',
-    },
-    { message_id: 'm3', role: 'user', content: 'Make the dot a bit smaller and move it left.' },
-    { message_id: 'm4', role: 'assistant', content: 'Done. The dot now sits at 56 points with 24 points of leading padding.' },
+    ['user', 'Can you sketch the new session header?'],
+    ['assistant', 'Here is a first pass: a fixed band with the dot, the search pill, and a gradient scrim so rows ghost underneath.'],
+    ['user', 'Make the dot a bit smaller and move it left.'],
+    ['assistant', 'Done. The dot now sits at 56 points with 24 points of leading padding.'],
   ],
   'stub-voice-notes': [
-    { message_id: 'v1', role: 'user', content: 'Draft a short update about the voice route work.' },
-    {
-      message_id: 'v2',
-      role: 'assistant',
-      content: 'Voice mode now defaults to on-device, with a server route that streams transcription and falls back to uploads.',
-    },
+    ['user', 'Draft a short update about the voice route work.'],
+    ['assistant', 'Voice mode now defaults to on-device, with a server route that streams transcription and falls back to uploads.'],
+  ],
+  'stub-kanban': [
+    ['user', 'Sweep the kanban board for stalled cards.'],
+    ['assistant', 'Three cards have not moved in a week: push relay docs, widget spacing, and the transcript cache rewrite.'],
+  ],
+  'stub-cron': [
+    ['user', 'Which cron jobs ran overnight?'],
+    ['assistant', 'The school brief, the usage report, and the tunnel keeper. All three exited cleanly.'],
+  ],
+  'stub-models': [
+    ['user', 'Compare the model routing costs for a long chat.'],
+    ['assistant', 'The flash model handles turns; the larger model only sees the summary, which keeps per-turn cost flat.'],
+  ],
+  'stub-french': [
+    ['user', 'Quiz me on the subjunctive triggers.'],
+    ['assistant', 'Translate: I want you to come. Use vouloir que and the subjunctive.'],
+  ],
+  'stub-physics': [
+    ['user', 'Check the units in the torque calculation.'],
+    ['assistant', 'Newton-metres on the left and joules on the right are dimensionally the same, so it is consistent.'],
+  ],
+  'stub-essay': [
+    ['user', 'Tighten the opening paragraph.'],
+    ['assistant', 'Cut the first sentence; the image of the workshop does the work on its own.'],
+  ],
+  'stub-drive': [
+    ['user', 'Upload the build artifacts.'],
+    ['assistant', 'Uploaded two files and shared the folder link.'],
+  ],
+  'stub-tunnel': [
+    ['user', 'Is the tunnel keeper running?'],
+    ['assistant', 'Yes, one tunnel, no login loops in the last hour.'],
+  ],
+  'stub-widgets': [
+    ['user', 'Preview the widget spacing.'],
+    ['assistant', 'Twelve point padding, eight point gap, and the label baseline matches the system widget grid.'],
   ],
 };
+
+function conversation(id) {
+  const rows = id === 'stub-long-chat' ? longThread : (shortThreads[id] ?? []);
+  return rows.map(([role, content], index) => ({
+    message_id: `${id}-${index}`,
+    role,
+    content,
+  }));
+}
 
 function json(response, status, body) {
   const payload = JSON.stringify(body);
@@ -76,7 +140,7 @@ const server = http.createServer((request, response) => {
   const messagesMatch = url.pathname.match(/^\/api\/sessions\/([^/]+)\/messages$/);
   if (messagesMatch) {
     const id = decodeURIComponent(messagesMatch[1]);
-    return json(response, 200, { messages: messagesBySession[id] ?? [] });
+    return json(response, 200, { messages: conversation(id) });
   }
 
   if (url.pathname === '/api/profiles/active') {

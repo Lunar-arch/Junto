@@ -51,7 +51,10 @@ export default function ChatScreen() {
   }, []);
 
   useEffect(() => {
-    if (!host || !id) return;
+    if (!host || !id || id === 'new') {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     getSessionMessages(host, id)
@@ -98,6 +101,12 @@ export default function ChatScreen() {
         data={messages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>Say something to Junto</Text>
+            <Text style={styles.emptyBody}>He will look up when you type.</Text>
+          </View>
+        }
         renderItem={({ item }) => (
           <View style={[styles.bubble, item.role === 'user' ? styles.userBubble : styles.agentBubble]}>
             <Text style={styles.bubbleText}>{item.text}</Text>
@@ -127,6 +136,9 @@ const styles = StyleSheet.create({
   spinner: { paddingTop: 16 },
   error: { color: '#F87171', paddingHorizontal: 20, paddingTop: 8 },
   list: { padding: 16, gap: 10 },
+  emptyState: { paddingTop: 64, alignItems: 'center', gap: 6 },
+  emptyTitle: { color: colors.textPrimary, fontSize: 20, fontWeight: '600' },
+  emptyBody: { color: colors.textSecondary, fontSize: 14 },
   bubble: { borderRadius: radii.card, padding: 12, maxWidth: '88%' },
   userBubble: { alignSelf: 'flex-end', backgroundColor: 'rgba(251,146,64,0.16)' },
   agentBubble: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.06)' },

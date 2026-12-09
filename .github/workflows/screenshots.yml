@@ -39,8 +39,8 @@ jobs:
       - name: Build
         run: |
           xcodebuild \
-            -workspace ios/HermexRN.xcworkspace \
-            -scheme HermexRN \
+            -workspace ios/Junto.xcworkspace \
+            -scheme Junto \
             -configuration Release \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
@@ -57,7 +57,7 @@ jobs:
 
       - name: Install app
         run: |
-          xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/HermexRN.app"
+          xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/Junto.app"
 
       - name: Install Maestro
         run: |
@@ -65,7 +65,7 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Capture screens
-        run: maestro test .maestro/screens.yaml --device "$SIM_UDID"
+        run: maestro test .maestro --device "$SIM_UDID"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -123,7 +123,7 @@ jobs:
           profile: pixel_6
           script: |
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            maestro test .maestro/screens.yaml
+            maestro test .maestro
 
       - uses: actions/upload-artifact@v4
         if: always()

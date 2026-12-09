@@ -1,0 +1,13 @@
+appId: com.nathanbarcroft.junto
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Voice"
+    timeout: 20000
+- tapOn: "Voice"
+- extendedWaitUntil:
+    visible: "Listening"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/voice
