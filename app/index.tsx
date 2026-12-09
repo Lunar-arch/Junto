@@ -384,6 +384,8 @@ const styles = StyleSheet.create({
   spinner: { paddingTop: 12 },
   bottomBar: {
     position: 'absolute',
+    zIndex: 10,
+    elevation: 10,
     left: 16,
     right: 16,
     bottom: 8,
