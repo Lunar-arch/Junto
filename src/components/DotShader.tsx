@@ -9,6 +9,7 @@ type DotShaderProps = {
   tint: string;
   background: string;
   interactive?: boolean;
+  onTap?: () => void;
 };
 
 const vertex = `
@@ -92,7 +93,7 @@ function parseColor(value: string): string {
     .join(', ');
 }
 
-export function DotShader({ size = 66, tint, background, interactive = false }: DotShaderProps) {
+export function DotShader({ size = 66, tint, background, interactive = false, onTap }: DotShaderProps) {
   const [ready, setReady] = useState(false);
 
   const html = useMemo(() => {
@@ -174,6 +175,22 @@ if (gl) {
     };
   }, { passive: true });
 
+  let touchStart = null;
+  canvas.addEventListener('touchstart', (event) => {
+    const touch = event.touches[0];
+    touchStart = { x: touch.clientX, y: touch.clientY, t: Date.now() };
+  }, { passive: true });
+  canvas.addEventListener('touchend', (event) => {
+    if (!touchStart) return;
+    const touch = event.changedTouches[0];
+    const moved = Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y);
+    const elapsed = Date.now() - touchStart.t;
+    touchStart = null;
+    if (moved < 8 && elapsed < 300 && window.ReactNativeWebView) {
+      window.ReactNativeWebView.postMessage('tap');
+    }
+  }, { passive: true });
+
   function frame() {
     const now = Date.now();
     const elapsed = (now - started) / 1000;
@@ -214,7 +231,10 @@ if (gl) {
         overScrollMode="never"
         javaScriptEnabled
         originWhitelist={['*']}
-        pointerEvents={interactive ? "auto" : "none"}
+        pointerEvents={interactive || onTap ? "auto" : "none"}
+        onMessage={(event) => {
+          if (event.nativeEvent.data === 'tap') onTap?.();
+        }}
         androidLayerType="hardware"
       />
     </View>

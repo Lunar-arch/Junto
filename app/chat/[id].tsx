@@ -135,7 +135,13 @@ export default function ChatScreen() {
           accessibilityLabel="Voice mode"
           style={styles.dotHeader}
         >
-          <DotShader size={66} tint={theme.accent} background={theme.canvas} />
+          <DotShader
+            size={66}
+            tint={theme.accent}
+            background={theme.canvas}
+            interactive
+            onTap={() => router.push('/voice')}
+          />
         </Pressable>
 
         <View style={styles.controls}>

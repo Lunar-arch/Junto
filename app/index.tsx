@@ -155,7 +155,13 @@ export default function SessionsScreen() {
       <View style={styles.header}>
         <Pressable onPress={() => router.push('/voice')} accessibilityLabel="Voice mode">
           <View style={styles.dotSlot}>
-            <DotShader size={66} tint={theme.accent} background={theme.canvas} />
+            <DotShader
+              size={66}
+              tint={theme.accent}
+              background={theme.canvas}
+              interactive
+              onTap={() => router.push('/voice')}
+            />
           </View>
         </Pressable>
 
