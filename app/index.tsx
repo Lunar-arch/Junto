@@ -270,6 +270,13 @@ export default function SessionsScreen() {
         )}
       </ScrollView>
 
+      <View
+        pointerEvents="none"
+        style={[
+          styles.bottomScrim,
+          { height: insets.bottom + 84, backgroundColor: theme.canvas },
+        ]}
+      />
       <View pointerEvents="box-none" style={[styles.bottomBar, { bottom: insets.bottom + 8 }]}>
         <GlassSurface style={styles.bottomBarGlass}>
           <Pressable style={styles.barButton} accessibilityLabel="Menu">
@@ -385,6 +392,7 @@ const styles = StyleSheet.create({
   clearButton: { paddingHorizontal: 14, paddingVertical: 8 },
   error: { color: '#FF453A', paddingHorizontal: 24, paddingTop: 8 },
   spinner: { paddingTop: 12 },
+  bottomScrim: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 5 },
   bottomBar: {
     position: 'absolute',
     zIndex: 10,
