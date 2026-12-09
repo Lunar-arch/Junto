@@ -287,15 +287,17 @@ export default function SessionsScreen() {
           </Pressable>
         </GlassSurface>
 
-        <GlassSurface style={styles.circleButton}>
-          <Pressable
-            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
-            accessibilityLabel="New chat"
-            style={styles.circleInner}
-          >
-            <Icon name="square.and.pencil" size={21} color={theme.text} />
-          </Pressable>
-        </GlassSurface>
+        <Pressable
+          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+          accessibilityRole="button"
+          accessibilityLabel="New chat"
+        >
+          <GlassSurface style={styles.circleButton}>
+            <View style={styles.circleInner}>
+              <Icon name="square.and.pencil" size={21} color={theme.text} />
+            </View>
+          </GlassSurface>
+        </Pressable>
       </View>
     </SafeAreaView>
   );

@@ -82,6 +82,8 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Capture screens
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
         run: maestro test .maestro --device "$SIM_UDID" --test-output-dir screenshots
 
       - uses: actions/upload-artifact@v4
@@ -163,6 +165,7 @@ jobs:
           disable-animations: true
           script: |
             export PATH="$HOME/.maestro/bin:$PATH"
+            export MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
             adb install -r android/app/build/outputs/apk/release/app-release.apk
             maestro test .maestro --test-output-dir screenshots
 
