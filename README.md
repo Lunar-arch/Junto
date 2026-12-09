@@ -6,15 +6,15 @@ Originally adapted from [Hermex](https://github.com/uzairansaruzi/hermex), the n
 
 ## Who Junto is
 
-Junto is the character: an orange sphere with two eyes that sits in the session list, floats under the chat title, and grows into the big orb in voice mode. He looks at what you are reading, follows your finger when you drag him, stares for a beat after you let go, and sleeps when you leave him alone.
+Junto is the character: an accent-tinted sphere with two eyes that sits in the session list, floats at the top of the chat, and grows into the big orb in voice mode. His colour follows the app accent, so he is blue in the default theme. He looks at what you are reading, follows your finger when you drag him, stares for a beat after you let go, and sleeps when you leave him alone.
 
 A Junto is also the face of an agent — one dot per agent, and a Junto for each subagent, so a fleet of workers has a wall of little faces instead of a wall of text.
 
 ## Status
 
-Prototype. What works: host setup, session list, transcript read, message send over the gateway socket, the dot's appearance in the list and in voice mode, Liquid Glass with per-platform fallbacks.
+Prototype. What works: host setup, session list with pinned/unread state, transcript read, message send over the gateway socket, and the dot rendered from the original GLSL in a WebGL canvas — blinking, sleeping, and following a drag on the voice orb.
 
-Not yet: streaming transcripts, real speech recognition and synthesis, subagent dots, widgets, Live Activities, push. The voice screen is a visual prototype with a static orb.
+Not yet: approvals and clarification cards, tool-call and reasoning rows, attachments, slash/file autocomplete, the avatar and profile menus, streaming transcripts, real speech recognition and synthesis, subagent dots, widgets, Live Activities, push. Voice is a visual prototype: the orb is live, the audio pipeline is not.
 
 ## Layout
 
@@ -41,8 +41,9 @@ Platform-specific code belongs in the same tree: `foo.ios.tsx` / `foo.android.ts
 `src/glass/GlassSurface.tsx` picks one of three materials at runtime:
 
 1. iOS 26+ with the glass API present: `GlassView` from `expo-glass-effect` (Apple's real material).
-2. Older iOS, Android, or a build without the API: `BlurView` from `expo-blur` with a rim.
-3. Reduce Transparency on: an opaque surface.
+2. Older iOS: `BlurView` from `expo-blur` over an opaque base.
+3. Android: the solid `secondarySystemBackground` surface — the blur layer is not used because it paints content through the bar.
+4. Reduce Transparency on: an opaque surface.
 
 Never import `expo-glass-effect` directly in a screen; go through `GlassSurface` so the fallback path stays consistent.
 
