@@ -170,6 +170,11 @@ export default function ChatScreen() {
             style={[styles.composerInput, { color: theme.text }]}
             multiline
           />
+          <Pressable style={styles.modelChip} accessibilityLabel="Model settings">
+            <Icon name="sparkles" size={14} color={theme.secondary} />
+            <Text style={[styles.modelLabel, { color: theme.secondary }]}>Hermes 4</Text>
+            <Icon name="chevron.down" size={9} color={theme.secondary} />
+          </Pressable>
           <Pressable style={styles.composerIcon} accessibilityLabel="Dictate">
             <Icon name="mic.fill" size={18} color={theme.text} />
             <Icon name="chevron.right" size={9} color={theme.secondary} />
@@ -238,6 +243,8 @@ const styles = StyleSheet.create({
   },
   composerCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   composerInput: { flex: 1, fontSize: 17, maxHeight: 120, paddingTop: 5, paddingBottom: 5 },
+  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+  modelLabel: { fontSize: 13, fontWeight: '500' },
   composerIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, width: 36, height: 32 },
   sendButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });
