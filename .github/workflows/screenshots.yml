@@ -167,7 +167,7 @@ jobs:
             export PATH="$HOME/.maestro/bin:$PATH"
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            maestro test .maestro --test-output-dir screenshots
+            timeout 900 maestro test .maestro --test-output-dir screenshots
 
       - uses: actions/upload-artifact@v4
         if: always()
