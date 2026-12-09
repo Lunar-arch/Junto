@@ -9,10 +9,17 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nathanbarcroft.junto"
+      "bundleIdentifier": "com.nathanbarcroft.junto",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSLocalNetworkUsageDescription": "Junto connects to your Hermes host on your local network."
+      }
     },
     "android": {
-      "package": "com.nathanbarcroft.junto"
+      "package": "com.nathanbarcroft.junto",
+      "usesCleartextTraffic": true
     },
     "plugins": [
       "expo-router",
