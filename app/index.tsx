@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DotShader } from '@/components/DotShader';
 import { Icon } from '@/components/Icon';
@@ -40,6 +40,7 @@ function relativeLabel(timestamp?: number): string | null {
 export default function SessionsScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const envHost = Boolean(process.env.EXPO_PUBLIC_HOST_URL);
   const [host, setHost] = useState<HostConfig | null>(null);
   const [hostDraft, setHostDraft] = useState('');
@@ -263,7 +264,7 @@ export default function SessionsScreen() {
         )}
       </ScrollView>
 
-      <View pointerEvents="box-none" style={styles.bottomBar}>
+      <View pointerEvents="box-none" style={[styles.bottomBar, { bottom: insets.bottom + 8 }]}>
         <GlassSurface style={styles.circleButton}>
           <Pressable style={styles.circleInner} accessibilityLabel="Menu">
             <Icon name="line.3.horizontal" size={22} color={theme.text} />
