@@ -153,7 +153,7 @@ export default function SessionsScreen() {
           </Pressable>
         )}
         ListEmptyComponent={
-          host && !loading ? <Text style={styles.empty}>No sessions yet</Text> : null
+          host && !loading ? <Text style={styles.empty}>No sessions yet</Text> : undefined
         }
       />
     </SafeAreaView>
