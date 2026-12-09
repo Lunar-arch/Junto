@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,15 +11,35 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GlassSurface } from '@/glass/GlassSurface';
 import { Dot } from '@/components/Dot';
+import { Icon } from '@/components/Icon';
+import { GlassSurface } from '@/glass/GlassSurface';
 import { normalizeHostURL, type HostConfig } from '@/networking/host';
 import { listSessions, sessionIdentifier, type SessionRow } from '@/networking/rest';
 import { clearHost, loadHost, saveHost } from '@/storage/secure';
-import { colors, radii } from '@/theme/tokens';
+import { useTheme } from '@/theme/tokens';
+
+const utilityLinks = [
+  { title: 'Tasks', icon: 'calendar.badge.clock' },
+  { title: 'Kanban', icon: 'rectangle.split.3x1' },
+  { title: 'Skills', icon: 'hammer' },
+  { title: 'Memory', icon: 'brain.head.profile' },
+  { title: 'Usage', icon: 'chart.bar' },
+  { title: 'Projects', icon: 'folder', trailing: true },
+] as const;
+
+function relativeLabel(timestamp?: number): string | null {
+  if (!timestamp) return null;
+  const seconds = Math.max(0, Date.now() / 1000 - timestamp);
+  if (seconds < 60) return 'now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
+  return `${Math.floor(seconds / 86400)}d`;
+}
 
 export default function SessionsScreen() {
   const router = useRouter();
+  const theme = useTheme();
   const envHost = Boolean(process.env.EXPO_PUBLIC_HOST_URL);
   const [host, setHost] = useState<HostConfig | null>(null);
   const [hostDraft, setHostDraft] = useState('');
@@ -27,6 +47,8 @@ export default function SessionsScreen() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     loadHost().then((saved) => {
@@ -75,156 +97,290 @@ export default function SessionsScreen() {
     (row: SessionRow) => {
       const id = sessionIdentifier(row);
       if (!id) return;
-      router.push({ pathname: '/chat/[id]', params: { id } });
+      router.push({ pathname: '/chat/[id]', params: { id, title: String(row.title ?? '') } });
     },
     [router]
   );
 
-  return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>Junto</Text>
-          <Text style={styles.subtitle}>A little dot for your Hermes gateway</Text>
+  const visibleSessions = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) return sessions;
+    return sessions.filter((row) => String(row.title ?? '').toLowerCase().includes(needle));
+  }, [search, sessions]);
+
+  const renderSession = (row: SessionRow) => {
+    const id = sessionIdentifier(row) ?? '';
+    const title = String(row.title ?? 'Untitled session');
+    const count = typeof row.message_count === 'number' ? `${row.message_count} messages` : null;
+    const workspace = typeof row.workspace === 'string' && row.workspace.length > 0
+      ? row.workspace.split('/').filter(Boolean).pop()
+      : null;
+    const meta = [count, workspace].filter(Boolean).join(' • ');
+    const time = relativeLabel(typeof row.updated_at === 'number' ? row.updated_at : undefined);
+
+    return (
+      <Pressable
+        key={id}
+        onPress={() => openSession(row)}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        style={({ pressed }) => [styles.sessionRow, pressed && { backgroundColor: theme.fill }]}
+      >
+        <View style={styles.sessionText}>
+          <Text numberOfLines={1} style={[styles.sessionTitle, { color: theme.text }]}>
+            {title}
+          </Text>
+          {meta ? (
+            <Text numberOfLines={1} style={[styles.sessionMeta, { color: theme.secondary }]}>
+              {meta}
+            </Text>
+          ) : null}
         </View>
-        <Dot size={64} />
-      </View>
+        {time ? <Text style={[styles.sessionTime, { color: theme.secondary }]}>{time}</Text> : null}
+      </Pressable>
+    );
+  };
 
-      <View style={styles.actions}>
-        <Pressable
-          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
-          style={styles.primaryButton}
-        >
-          <Text style={styles.primaryLabel}>New chat</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push('/voice')} style={styles.secondaryButton}>
-          <Text style={styles.secondaryLabel}>Voice</Text>
-        </Pressable>
-      </View>
-
-      {envHost ? null : (
-        <GlassSurface style={styles.connectCard}>
-          <TextInput
-            value={hostDraft}
-            onChangeText={setHostDraft}
-            placeholder="https://your-host.tailnet.ts.net"
-            placeholderTextColor={colors.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            style={styles.input}
-          />
-          <TextInput
-            value={tokenDraft}
-            onChangeText={setTokenDraft}
-            placeholder="Access token (optional)"
-            placeholderTextColor={colors.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            style={styles.input}
-          />
-          <View style={styles.row}>
-            <Pressable onPress={connect} style={styles.primaryButton}>
-              <Text style={styles.primaryLabel}>Connect</Text>
-            </Pressable>
-            {host ? (
-              <Pressable onPress={disconnect} style={styles.secondaryButton}>
-                <Text style={styles.secondaryLabel}>Clear</Text>
-              </Pressable>
-            ) : null}
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.push('/voice')} accessibilityLabel="Voice mode">
+          <View style={styles.dotSlot}>
+            <Dot size={66} tint={theme.accent} />
           </View>
-        </GlassSurface>
-      )}
+        </Pressable>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
-
-      <FlatList
-        data={sessions}
-        keyExtractor={(row, index) => sessionIdentifier(row) ?? String(index)}
-        contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
+        <GlassSurface style={styles.searchPill}>
           <Pressable
-            onPress={() => openSession(item)}
-            accessibilityRole="button"
-            accessibilityLabel={String(item.title ?? 'Untitled session')}
+            onPress={() => setSearchOpen((open) => !open)}
+            accessibilityLabel="Search sessions"
+            style={styles.searchButton}
           >
-            <GlassSurface style={styles.sessionRow}>
-              <Text style={styles.sessionTitle} numberOfLines={1}>
-                {String(item.title ?? 'Untitled session')}
-              </Text>
-              <Text style={styles.sessionMeta} numberOfLines={1}>
-                {String(item.profile ?? 'default')} · {sessionIdentifier(item) ?? '—'}
-              </Text>
-            </GlassSurface>
+            <Icon name="magnifyingglass" size={20} color={searchOpen ? theme.secondary : theme.text} />
           </Pressable>
+          {searchOpen ? (
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              autoFocus
+              placeholder="Search sessions"
+              placeholderTextColor={theme.secondary}
+              style={[styles.searchInput, { color: theme.text }]}
+            />
+          ) : null}
+          <Pressable
+            onPress={() => {}}
+            accessibilityLabel="Settings"
+            style={styles.avatar}
+          >
+            <Text style={styles.avatarLabel}>N</Text>
+          </Pressable>
+        </GlassSurface>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.utility}>
+          {utilityLinks.map((link) => (
+            <Pressable
+              key={link.title}
+              accessibilityRole="button"
+              accessibilityLabel={link.title}
+              style={({ pressed }) => [styles.utilityRow, pressed && { opacity: 0.5 }]}
+            >
+              <View style={styles.utilityIcon}>
+                <Icon name={link.icon} size={21} color={theme.text} />
+              </View>
+              <Text style={[styles.utilityLabel, { color: theme.text }]}>{link.title}</Text>
+              {'trailing' in link && link.trailing ? (
+                <Icon name="chevron.right" size={14} color={theme.tertiary} />
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+
+        {envHost ? null : (
+          <GlassSurface style={styles.connectCard}>
+            <TextInput
+              value={hostDraft}
+              onChangeText={setHostDraft}
+              placeholder="https://your-host.tailnet.ts.net"
+              placeholderTextColor={theme.secondary}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              style={[styles.input, { color: theme.text, backgroundColor: theme.fill }]}
+            />
+            <TextInput
+              value={tokenDraft}
+              onChangeText={setTokenDraft}
+              placeholder="Access token (optional)"
+              placeholderTextColor={theme.secondary}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              style={[styles.input, { color: theme.text, backgroundColor: theme.fill }]}
+            />
+            <View style={styles.connectRow}>
+              <Pressable onPress={connect} style={[styles.connectButton, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.connectLabel, { color: theme.onAccent }]}>Connect</Text>
+              </Pressable>
+              {host ? (
+                <Pressable onPress={disconnect} style={styles.clearButton}>
+                  <Text style={{ color: theme.secondary }}>Clear</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </GlassSurface>
         )}
-        ListEmptyComponent={
-          host && !loading ? <Text style={styles.empty}>No sessions yet</Text> : undefined
-        }
-      />
+
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Sessions</Text>
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {loading ? <ActivityIndicator color={theme.accent} style={styles.spinner} /> : null}
+
+        {!loading && visibleSessions.length === 0 ? (
+          <View style={styles.emptyRow}>
+            <Icon name="text.bubble" size={20} color={theme.tertiary} />
+            <Text style={[styles.emptyText, { color: theme.secondary }]}>
+              {search ? 'No matching sessions' : 'No sessions yet'}
+            </Text>
+          </View>
+        ) : (
+          visibleSessions.map(renderSession)
+        )}
+      </ScrollView>
+
+      <View pointerEvents="box-none" style={styles.bottomBar}>
+        <GlassSurface style={styles.circleButton}>
+          <Pressable style={styles.circleInner} accessibilityLabel="Menu">
+            <Icon name="line.3.horizontal" size={22} color={theme.text} />
+          </Pressable>
+        </GlassSurface>
+
+        <GlassSurface style={styles.segmented}>
+          <Pressable style={styles.segment} accessibilityLabel="Bots">
+            <Text style={[styles.segmentLabel, { color: theme.text }]}>Bots</Text>
+          </Pressable>
+          <Pressable style={[styles.segment, styles.segmentActive, { backgroundColor: theme.raised }]}>
+            <Text style={[styles.segmentLabel, { color: theme.text }]}>Sessions</Text>
+          </Pressable>
+        </GlassSurface>
+
+        <GlassSurface style={styles.circleButton}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            accessibilityLabel="New chat"
+            style={styles.circleInner}
+          >
+            <Icon name="square.and.pencil" size={21} color={theme.text} />
+          </Pressable>
+        </GlassSurface>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingTop: 2,
+    paddingBottom: 12,
+    gap: 16,
+  },
+  dotSlot: { width: 90, height: 66, justifyContent: 'center' },
+  searchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  searchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  searchInput: { minWidth: 120, flex: 1, fontSize: 15, paddingVertical: 8, paddingRight: 6 },
+  avatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFD60A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 7,
+  },
+  avatarLabel: { fontSize: 12, fontWeight: '600', color: '#000000' },
+  scrollContent: { paddingBottom: 120 },
+  utility: { paddingHorizontal: 24, gap: 2, paddingTop: 2 },
+  utilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+    minHeight: 44,
+  },
+  utilityIcon: { width: 28, alignItems: 'center' },
+  utilityLabel: { fontSize: 17, fontWeight: '600', flex: 1 },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 4,
+  },
+  sessionRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingHorizontal: 24,
+    paddingVertical: 8,
+    minHeight: 44,
+    gap: 12,
+  },
+  sessionText: { flex: 1, gap: 3 },
+  sessionTitle: { fontSize: 17, fontWeight: '600' },
+  sessionMeta: { fontSize: 12 },
+  sessionTime: { fontSize: 12, paddingTop: 2 },
+  emptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+  },
+  emptyText: { fontSize: 17 },
+  connectCard: { marginHorizontal: 24, marginTop: 12, padding: 14, borderRadius: 20, gap: 10 },
+  input: { borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15 },
+  connectRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  connectButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 22 },
+  connectLabel: { fontSize: 15, fontWeight: '600' },
+  clearButton: { paddingHorizontal: 14, paddingVertical: 8 },
+  error: { color: '#FF453A', paddingHorizontal: 24, paddingTop: 8 },
+  spinner: { paddingTop: 12 },
+  bottomBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerText: { flex: 1, paddingRight: 12 },
-  title: { color: colors.textPrimary, fontSize: 28, fontWeight: '700' },
-  subtitle: { color: colors.textSecondary, fontSize: 14, marginTop: 2 },
-  connectCard: {
-    marginHorizontal: 16,
-    marginTop: 8,
-    padding: 14,
-    borderRadius: radii.card,
-    gap: 10,
-  },
-  input: {
-    color: colors.textPrimary,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: radii.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  row: { flexDirection: 'row', gap: 10 },
-  actions: {
+  circleButton: { width: 56, height: 56, borderRadius: 28 },
+  circleInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  segmented: {
     flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 14,
-  },
-  primaryButton: {
-    flex: 1,
-    backgroundColor: colors.accent,
-    borderRadius: radii.pill,
-    paddingVertical: 10,
     alignItems: 'center',
+    borderRadius: 28,
+    padding: 4,
+    height: 56,
   },
-  primaryLabel: { color: '#1A1006', fontWeight: '700', fontSize: 15 },
-  secondaryButton: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.separator,
+  segment: {
+    paddingHorizontal: 26,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  secondaryLabel: { color: colors.textSecondary, fontSize: 15 },
-  error: { color: '#F87171', paddingHorizontal: 20, paddingTop: 8 },
-  spinner: { paddingTop: 12 },
-  list: { padding: 16, gap: 10 },
-  sessionRow: { borderRadius: radii.card, padding: 14 },
-  sessionTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '600' },
-  sessionMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
-  empty: { color: colors.textSecondary, textAlign: 'center', paddingTop: 24 },
+  segmentActive: {},
+  segmentLabel: { fontSize: 17, fontWeight: '500' },
 });

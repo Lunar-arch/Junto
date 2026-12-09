@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Dot } from '@/components/Dot';
+import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
 import type { HostConfig } from '@/networking/host';
 import { getSessionMessages } from '@/networking/rest';
 import { loadHost } from '@/storage/secure';
-import { colors, radii } from '@/theme/tokens';
+import { useTheme } from '@/theme/tokens';
 
 type TranscriptMessage = {
   id: string;
@@ -37,7 +39,9 @@ function decodeMessage(raw: unknown, index: number): TranscriptMessage {
 }
 
 export default function ChatScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const router = useRouter();
+  const theme = useTheme();
   const [host, setHost] = useState<HostConfig | null>(null);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -93,74 +97,113 @@ export default function ChatScreen() {
   }, [draft, gateway, host?.profile, id]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      {loading ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+    <>
+      <Stack.Screen options={{ title: title ?? (id === 'new' ? 'New chat' : 'Chat') }} />
+      <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['bottom']}>
+        {loading ? <ActivityIndicator color={theme.accent} style={styles.spinner} /> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <FlatList
-        data={messages}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>Say something to Junto</Text>
-            <Text style={styles.emptyBody}>He will look up when you type.</Text>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View style={[styles.bubble, item.role === 'user' ? styles.userBubble : styles.agentBubble]}>
-            <Text style={styles.bubbleText}>{item.text}</Text>
-          </View>
-        )}
-      />
-
-      <GlassSurface style={styles.composer} effect="clear">
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Message"
-          placeholderTextColor={colors.textSecondary}
-          style={styles.composerInput}
-          multiline
+        <FlatList
+          data={messages}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          keyboardDismissMode="interactive"
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <Text style={[styles.emptyTitle, { color: theme.secondary }]}>
+                Say something to Junto
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const isUser = item.role === 'user';
+            if (isUser) {
+              return (
+                <View style={styles.userRow}>
+                  <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
+                    <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
+                  </View>
+                </View>
+              );
+            }
+            return (
+              <Text style={[styles.agentText, { color: theme.text }]}>{item.text}</Text>
+            );
+          }}
         />
-        <Pressable onPress={send} style={styles.sendButton}>
-          <Text style={styles.sendLabel}>↑</Text>
+
+        <Pressable
+          onPress={() => router.push('/voice')}
+          accessibilityLabel="Voice mode"
+          style={styles.dotHeader}
+        >
+          <Dot size={54} tint={theme.accent} />
         </Pressable>
-      </GlassSurface>
-    </SafeAreaView>
+
+        <GlassSurface style={styles.composer} effect="clear">
+          <Pressable style={[styles.composerCircle, { backgroundColor: theme.fill }]} accessibilityLabel="Add">
+            <Icon name="plus" size={18} color={theme.text} />
+          </Pressable>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Message"
+            placeholderTextColor={theme.secondary}
+            style={[styles.composerInput, { color: theme.text }]}
+            multiline
+          />
+          <Pressable style={styles.composerIcon} accessibilityLabel="Dictate">
+            <Icon name="mic.fill" size={19} color={theme.text} />
+          </Pressable>
+          <Pressable
+            onPress={send}
+            style={[styles.sendButton, { backgroundColor: theme.accent }]}
+            accessibilityLabel="Send"
+          >
+            <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
+          </Pressable>
+        </GlassSurface>
+      </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   spinner: { paddingTop: 16 },
-  error: { color: '#F87171', paddingHorizontal: 20, paddingTop: 8 },
-  list: { padding: 16, gap: 10 },
-  emptyState: { paddingTop: 64, alignItems: 'center', gap: 6 },
-  emptyTitle: { color: colors.textPrimary, fontSize: 20, fontWeight: '600' },
-  emptyBody: { color: colors.textSecondary, fontSize: 14 },
-  bubble: { borderRadius: radii.card, padding: 12, maxWidth: '88%' },
-  userBubble: { alignSelf: 'flex-end', backgroundColor: 'rgba(251,146,64,0.16)' },
-  agentBubble: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.06)' },
-  bubbleText: { color: colors.textPrimary, fontSize: 15, lineHeight: 21 },
-  composer: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    borderRadius: radii.capsule,
+  error: { color: '#FF453A', paddingHorizontal: 20, paddingTop: 8 },
+  list: { paddingHorizontal: 16, paddingTop: 74, paddingBottom: 18, gap: 14 },
+  emptyState: { paddingTop: 40, alignItems: 'center' },
+  emptyTitle: { fontSize: 17 },
+  userRow: { alignItems: 'flex-end' },
+  userBubble: {
+    maxWidth: '82%',
+    borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 8,
+  },
+  userText: { fontSize: 17, lineHeight: 22 },
+  agentText: { fontSize: 17, lineHeight: 23 },
+  dotHeader: {
+    position: 'absolute',
+    top: 2,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    height: 66,
+  },
+  composer: {
+    marginHorizontal: 12,
+    marginBottom: 6,
+    borderRadius: 26,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
+    gap: 6,
   },
-  composerInput: { flex: 1, color: colors.textPrimary, fontSize: 15, maxHeight: 120 },
-  sendButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendLabel: { color: '#1A1006', fontWeight: '800', fontSize: 17 },
+  composerCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  composerInput: { flex: 1, fontSize: 17, maxHeight: 120, paddingTop: 5, paddingBottom: 5 },
+  composerIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

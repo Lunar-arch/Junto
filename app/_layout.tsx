@@ -4,24 +4,28 @@ import React from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/tokens';
 
 export default function RootLayout() {
+  const theme = useTheme();
+
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.canvas }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
+        <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: colors.canvas },
-            headerTintColor: colors.textPrimary,
-            contentStyle: { backgroundColor: colors.canvas },
+            headerStyle: { backgroundColor: theme.canvas },
+            headerTintColor: theme.accent,
+            headerTitleStyle: { color: theme.text, fontSize: 17, fontWeight: '600' },
+            headerBackTitle: 'Junto',
+            contentStyle: { backgroundColor: theme.canvas },
             headerShadowVisible: false,
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'Junto', headerShown: false }} />
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
-          <Stack.Screen name="voice" options={{ title: 'Voice', headerShown: false }} />
+          <Stack.Screen name="voice" options={{ headerShown: false }} />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

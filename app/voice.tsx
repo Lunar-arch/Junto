@@ -1,39 +1,40 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Dot } from '@/components/Dot';
+import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
-import { colors, radii } from '@/theme/tokens';
+import { radii } from '@/theme/tokens';
 
 const transcript = [
-  { role: 'user', text: 'Pull up the design review thread.' },
-  { role: 'agent', text: 'I have it. You left off on the header padding.' },
+  { isUser: true, text: 'Pull up the design review thread.' },
+  { isUser: false, text: 'I have it. You left off on the header padding.' },
 ];
 
 export default function VoiceScreen() {
+  const insets = useSafeAreaInsets();
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Text style={styles.name}>Junto</Text>
-        <Text style={styles.status}>Listening</Text>
-      </View>
+      <Pressable style={[styles.close, { top: insets.top + 8 }]} accessibilityLabel="Close voice mode">
+        <GlassSurface style={styles.closeGlass}>
+          <Icon name="xmark" size={17} color="#FFFFFF" weight="semibold" />
+        </GlassSurface>
+      </Pressable>
 
-      <View style={styles.orbStage}>
-        <View style={styles.glow} />
-        <View style={styles.orb}>
-          <View style={styles.highlight} />
-          <View style={styles.eyes}>
-            <View style={styles.eye} />
-            <View style={styles.eye} />
-          </View>
-        </View>
+      <View style={styles.stage}>
+        <Dot size={260} tint="#0A84FF" />
       </View>
 
       <View style={styles.transcript}>
         {transcript.map((line, index) => (
           <Text
             key={index}
-            style={[styles.line, line.role === 'user' ? styles.userLine : styles.agentLine]}
+            style={[
+              styles.line,
+              line.isUser ? styles.userLine : styles.agentLine,
+            ]}
           >
             {line.text}
           </Text>
@@ -41,14 +42,16 @@ export default function VoiceScreen() {
       </View>
 
       <View style={styles.bottomBar}>
-        <GlassSurface style={styles.routePill}>
-          <Text style={styles.routeLabel}>On-device</Text>
+        <GlassSurface style={styles.menuPill}>
+          <Text style={styles.menuLabel}>On-device</Text>
         </GlassSurface>
-        <Pressable style={styles.micButton} accessibilityLabel="Mute">
-          <Text style={styles.micGlyph}>●</Text>
-        </Pressable>
-        <GlassSurface style={styles.routePill}>
-          <Text style={styles.routeLabel}>1.0×</Text>
+
+        <GlassSurface style={styles.micButton}>
+          <Icon name="mic.fill" size={22} color="#FFFFFF" weight="semibold" />
+        </GlassSurface>
+
+        <GlassSurface style={styles.menuPill}>
+          <Text style={styles.menuLabel}>1.0×</Text>
         </GlassSurface>
       </View>
     </SafeAreaView>
@@ -56,62 +59,23 @@ export default function VoiceScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#050506' },
-  header: { alignItems: 'center', paddingTop: 12, gap: 4 },
-  name: { color: colors.textPrimary, fontSize: 22, fontWeight: '600' },
-  status: { color: colors.textSecondary, fontSize: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
-  orbStage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  glow: {
-    position: 'absolute',
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: colors.accent,
-    opacity: 0.10,
-  },
-  orb: {
-    width: 232,
-    height: 232,
-    borderRadius: 116,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  highlight: {
-    position: 'absolute',
-    top: -40,
-    left: -30,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: '#FFFFFF',
-    opacity: 0.16,
-  },
-  eyes: { flexDirection: 'row', gap: 26, marginTop: 4 },
-  eye: { width: 11, height: 30, borderRadius: 6, backgroundColor: '#3B1F08' },
-  transcript: { paddingHorizontal: 28, gap: 10, paddingBottom: 12 },
-  line: { fontSize: 16, lineHeight: 22 },
-  userLine: { color: 'rgba(255,255,255,0.55)', fontStyle: 'italic' },
-  agentLine: { color: 'rgba(255,255,255,0.92)' },
+  screen: { flex: 1, backgroundColor: '#000000' },
+  close: { position: 'absolute', top: 14, right: 16, zIndex: 2 },
+  closeGlass: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  transcript: { paddingHorizontal: 20, gap: 14, maxHeight: 240, paddingBottom: 12 },
+  line: { fontSize: 20, lineHeight: 26 },
+  userLine: { color: 'rgba(255,255,255,0.50)', fontStyle: 'italic' },
+  agentLine: { color: 'rgba(255,255,255,0.94)' },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
+    paddingBottom: 28,
   },
-  routePill: { borderRadius: radii.capsule, paddingHorizontal: 16, paddingVertical: 9 },
-  routeLabel: { color: colors.textSecondary, fontSize: 13, fontWeight: '500' },
-  micButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  micGlyph: { color: colors.textPrimary, fontSize: 18 },
+  menuPill: { height: 40, paddingHorizontal: 18, borderRadius: radii.capsule, alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
+  micButton: { width: 78, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });

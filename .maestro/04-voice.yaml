@@ -3,11 +3,11 @@ appId: com.nathanbarcroft.junto
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Voice"
-    timeout: 20000
-- tapOn: "Voice"
+    visible: "Design review"
+    timeout: 90000
+- openLink: junto://voice
 - extendedWaitUntil:
-    visible: "Listening"
+    visible: "On-device"
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: screenshots/voice

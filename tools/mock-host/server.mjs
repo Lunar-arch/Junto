@@ -17,10 +17,11 @@ const sessions = [
   ['stub-drive', 'Drive uploads', 2, 17000],
   ['stub-tunnel', 'Tunnel check', 3, 19200],
   ['stub-widgets', 'Widget preview', 5, 21400],
-].map(([session_id, title, message_count, age]) => ({
+].map(([session_id, title, message_count, age], index) => ({
   session_id,
   title,
   profile: 'default',
+  workspace: ['junto', 'hermes', 'archimedes'][index % 3],
   message_count,
   created_at: now - age - 600,
   updated_at: now - age,

@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import React from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/tokens';
 
 import { glass, hasSystemGlass, useReduceTransparency } from './material';
 
@@ -23,13 +23,14 @@ export function GlassSurface({
   tintColor,
   effect = 'regular',
   interactive = false,
-  opaqueFallbackColor = colors.surface,
+  opaqueFallbackColor,
 }: Props) {
+  const theme = useTheme();
   const reduceTransparency = useReduceTransparency();
 
   if (reduceTransparency) {
     return (
-      <View style={[{ backgroundColor: opaqueFallbackColor }, style]}>
+      <View style={[{ backgroundColor: opaqueFallbackColor ?? theme.surface }, style]}>
         {children}
       </View>
     );
@@ -52,7 +53,7 @@ export function GlassSurface({
   return (
     <BlurView
       intensity={Platform.OS === 'android' ? 40 : 55}
-      tint="dark"
+      tint={theme.glassTint}
       style={[styles.rim, { borderColor: tintColor ?? 'rgba(255,255,255,0.14)' }, style]}
     >
       {children}
@@ -64,6 +65,6 @@ const styles = StyleSheet.create({
   rim: {
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(23,23,27,0.55)',
+    backgroundColor: 'rgba(120,120,128,0.12)',
   },
 });
