@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Dot } from '@/components/Dot';
+import { DotShader } from '@/components/DotShader';
 import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { radii } from '@/theme/tokens';
@@ -24,7 +24,7 @@ export default function VoiceScreen() {
       </Pressable>
 
       <View style={styles.stage}>
-        <Dot size={260} tint="#0A84FF" />
+        <DotShader size={260} tint="#0A84FF" background="#000000" />
       </View>
 
       <View style={styles.transcript}>

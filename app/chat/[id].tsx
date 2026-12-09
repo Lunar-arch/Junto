@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Dot } from '@/components/Dot';
+import { DotShader } from '@/components/DotShader';
 import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
@@ -137,8 +137,26 @@ export default function ChatScreen() {
           accessibilityLabel="Voice mode"
           style={styles.dotHeader}
         >
-          <Dot size={54} tint={theme.accent} />
+          <DotShader size={66} tint={theme.accent} background={theme.canvas} />
         </Pressable>
+
+        <View style={styles.controls}>
+          <Pressable style={styles.controlChip} accessibilityLabel="Choose workspace path">
+            <Icon name="folder" size={15} color={theme.secondary} />
+            <Text style={[styles.controlLabel, { color: theme.secondary }]}>junto</Text>
+            <Icon name="chevron.down" size={10} color={theme.secondary} />
+          </Pressable>
+          <Pressable style={styles.controlChip} accessibilityLabel="Choose git branch">
+            <Icon name="arrow.triangle.branch" size={15} color={theme.secondary} />
+            <Text style={[styles.controlLabel, { color: theme.secondary }]}>main</Text>
+            <Icon name="chevron.down" size={10} color={theme.secondary} />
+          </Pressable>
+          <Pressable style={styles.controlChip} accessibilityLabel="Profile: default">
+            <Icon name="person.crop.circle" size={15} color={theme.secondary} />
+            <Text style={[styles.controlLabel, { color: theme.secondary }]}>default</Text>
+            <Icon name="chevron.down" size={10} color={theme.secondary} />
+          </Pressable>
+        </View>
 
         <GlassSurface style={styles.composer} effect="clear">
           <Pressable style={[styles.composerCircle, { backgroundColor: theme.fill }]} accessibilityLabel="Add">
@@ -153,7 +171,8 @@ export default function ChatScreen() {
             multiline
           />
           <Pressable style={styles.composerIcon} accessibilityLabel="Dictate">
-            <Icon name="mic.fill" size={19} color={theme.text} />
+            <Icon name="mic.fill" size={18} color={theme.text} />
+            <Icon name="chevron.right" size={9} color={theme.secondary} />
           </Pressable>
           <Pressable
             onPress={send}
@@ -192,6 +211,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: 66,
   },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingBottom: 4,
+  },
+  controlChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 6,
+  },
+  controlLabel: { fontSize: 15 },
   composer: {
     marginHorizontal: 12,
     marginBottom: 6,
@@ -204,6 +238,6 @@ const styles = StyleSheet.create({
   },
   composerCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   composerInput: { flex: 1, fontSize: 17, maxHeight: 120, paddingTop: 5, paddingBottom: 5 },
-  composerIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  composerIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, width: 36, height: 32 },
   sendButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

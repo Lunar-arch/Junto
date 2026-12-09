@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Dot } from '@/components/Dot';
+import { DotShader } from '@/components/DotShader';
 import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { normalizeHostURL, type HostConfig } from '@/networking/host';
@@ -146,7 +146,7 @@ export default function SessionsScreen() {
       <View style={styles.header}>
         <Pressable onPress={() => router.push('/voice')} accessibilityLabel="Voice mode">
           <View style={styles.dotSlot}>
-            <Dot size={66} tint={theme.accent} />
+            <DotShader size={66} tint={theme.accent} background={theme.canvas} />
           </View>
         </Pressable>
 
