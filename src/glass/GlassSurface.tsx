@@ -51,20 +51,24 @@ export function GlassSurface({
   }
 
   return (
-    <BlurView
-      intensity={Platform.OS === 'android' ? 40 : 55}
-      tint={theme.glassTint}
+    <View
       style={[
         styles.rim,
         {
           borderColor: tintColor ?? 'rgba(255,255,255,0.14)',
-          backgroundColor: theme.scheme === 'dark' ? 'rgba(28,28,30,0.72)' : 'rgba(249,249,249,0.78)',
+          backgroundColor: theme.scheme === 'dark' ? 'rgba(24,24,26,0.86)' : 'rgba(249,249,249,0.9)',
         },
         style,
       ]}
     >
+      <BlurView
+        intensity={Platform.OS === 'android' ? 60 : 55}
+        tint={theme.glassTint}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: 'transparent' }]}
+      />
       {children}
-    </BlurView>
+    </View>
   );
 }
 
