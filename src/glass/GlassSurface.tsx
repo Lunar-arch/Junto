@@ -56,7 +56,12 @@ export function GlassSurface({
         styles.rim,
         {
           borderColor: tintColor ?? 'rgba(255,255,255,0.14)',
-          backgroundColor: theme.scheme === 'dark' ? 'rgba(24,24,26,0.86)' : 'rgba(249,249,249,0.9)',
+          backgroundColor:
+            Platform.OS === 'android'
+              ? theme.surface
+              : theme.scheme === 'dark'
+                ? 'rgba(24,24,26,0.86)'
+                : 'rgba(249,249,249,0.9)',
         },
         style,
       ]}
