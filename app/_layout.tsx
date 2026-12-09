@@ -19,7 +19,7 @@ export default function RootLayout() {
             headerShadowVisible: false,
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'Junto' }} />
+          <Stack.Screen name="index" options={{ title: 'Junto', headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
           <Stack.Screen name="voice" options={{ title: 'Voice', headerShown: false }} />
         </Stack>

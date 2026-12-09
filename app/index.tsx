@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassSurface } from '@/glass/GlassSurface';
+import { Dot } from '@/components/Dot';
 import { normalizeHostURL, type HostConfig } from '@/networking/host';
 import { listSessions, sessionIdentifier, type SessionRow } from '@/networking/rest';
 import { clearHost, loadHost, saveHost } from '@/storage/secure';
@@ -80,10 +81,13 @@ export default function SessionsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Junto</Text>
-        <Text style={styles.subtitle}>A little dot for your Hermes gateway</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>Junto</Text>
+          <Text style={styles.subtitle}>A little dot for your Hermes gateway</Text>
+        </View>
+        <Dot size={64} />
       </View>
 
       <View style={styles.actions}>
@@ -141,7 +145,11 @@ export default function SessionsScreen() {
         keyExtractor={(row, index) => sessionIdentifier(row) ?? String(index)}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <Pressable onPress={() => openSession(item)}>
+          <Pressable
+            onPress={() => openSession(item)}
+            accessibilityRole="button"
+            accessibilityLabel={String(item.title ?? 'Untitled session')}
+          >
             <GlassSurface style={styles.sessionRow}>
               <Text style={styles.sessionTitle} numberOfLines={1}>
                 {String(item.title ?? 'Untitled session')}
@@ -162,7 +170,15 @@ export default function SessionsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
-  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerText: { flex: 1, paddingRight: 12 },
   title: { color: colors.textPrimary, fontSize: 28, fontWeight: '700' },
   subtitle: { color: colors.textSecondary, fontSize: 14, marginTop: 2 },
   connectCard: {
