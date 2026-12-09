@@ -24,7 +24,7 @@ export default function VoiceScreen() {
       </Pressable>
 
       <View style={styles.stage}>
-        <DotShader size={260} tint="#0A84FF" background="#000000" />
+        <DotShader size={260} tint="#0A84FF" background="#000000" interactive />
       </View>
 
       <View style={styles.transcript}>

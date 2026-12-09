@@ -6,6 +6,7 @@ type DotShaderProps = {
   size?: number;
   tint: string;
   background: string;
+  interactive?: boolean;
 };
 
 const vertex = `
@@ -89,7 +90,7 @@ function parseColor(value: string): string {
     .join(', ');
 }
 
-export function DotShader({ size = 66, tint, background }: DotShaderProps) {
+export function DotShader({ size = 66, tint, background, interactive = false }: DotShaderProps) {
   const html = useMemo(() => {
     const body = parseColor(tint);
     const bg = parseColor(background);
@@ -205,7 +206,7 @@ if (gl) {
         overScrollMode="never"
         javaScriptEnabled
         originWhitelist={['*']}
-        pointerEvents="none"
+        pointerEvents={interactive ? "auto" : "none"}
         androidLayerType="hardware"
       />
     </View>
