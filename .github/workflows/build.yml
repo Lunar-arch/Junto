@@ -16,12 +16,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
       - name: Generate native project
         run: npx expo prebuild --platform ios --no-install
+
+      - name: Cache CocoaPods downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
 
       - name: Install CocoaPods
         working-directory: ios
@@ -55,14 +62,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
       - name: Generate native project
         run: npx expo prebuild --platform android --no-install
