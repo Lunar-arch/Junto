@@ -5,7 +5,8 @@ appId: com.nathanbarcroft.junto
 - extendedWaitUntil:
     visible: "New chat"
     timeout: 20000
-- tapOn: "New chat"
+- tapOn:
+    point: "88%, 93%"
 - extendedWaitUntil:
     visible: "Say something to Junto"
     timeout: 20000
