@@ -1,6 +1,8 @@
-import React, { useMemo } from 'react';
-import { View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+
+import { Dot } from '@/components/Dot';
 
 type DotShaderProps = {
   size?: number;
@@ -91,6 +93,8 @@ function parseColor(value: string): string {
 }
 
 export function DotShader({ size = 66, tint, background, interactive = false }: DotShaderProps) {
+  const [ready, setReady] = useState(false);
+
   const html = useMemo(() => {
     const body = parseColor(tint);
     const bg = parseColor(background);
@@ -198,9 +202,13 @@ if (gl) {
 
   return (
     <View style={{ width: size, height: size, backgroundColor: background }}>
+      <View style={StyleSheet.absoluteFill}>
+        <Dot size={size} tint={tint} />
+      </View>
       <WebView
+        onLoadEnd={() => setReady(true)}
         source={{ html }}
-        style={{ width: size, height: size, backgroundColor: 'transparent' }}
+        style={{ width: size, height: size, backgroundColor: 'transparent', opacity: ready ? 1 : 0 }}
         scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
