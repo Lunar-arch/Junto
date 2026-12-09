@@ -12,7 +12,7 @@ const transcript = [
 
 export default function VoiceScreen() {
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Text style={styles.name}>Junto</Text>
         <Text style={styles.status}>Listening</Text>

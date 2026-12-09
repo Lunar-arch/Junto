@@ -7,7 +7,7 @@ appId: com.nathanbarcroft.junto
     timeout: 20000
 - tapOn: "Long thread"
 - extendedWaitUntil:
-    visible: "session list header"
+    visible: ".*session list header.*"
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: screenshots/chat-long
