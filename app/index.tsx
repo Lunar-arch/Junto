@@ -271,40 +271,37 @@ export default function SessionsScreen() {
       </ScrollView>
 
       <View pointerEvents="box-none" style={[styles.bottomBar, { bottom: insets.bottom + 8 }]}>
-        <GlassSurface style={styles.circleButton}>
-          <Pressable style={styles.circleInner} accessibilityLabel="Menu">
+        <GlassSurface style={styles.bottomBarGlass}>
+          <Pressable style={styles.barButton} accessibilityLabel="Menu">
             <Icon name="line.3.horizontal" size={22} color={theme.text} />
           </Pressable>
-        </GlassSurface>
 
-        <GlassSurface style={styles.segmented}>
+          <View style={styles.segmented}>
+            <Pressable
+              onPress={() => setTab('bots')}
+              style={[styles.segment, tab === 'bots' && { backgroundColor: theme.raised }]}
+              accessibilityLabel="Bots"
+            >
+              <Text style={[styles.segmentLabel, { color: theme.text }]}>Bots</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setTab('sessions')}
+              style={[styles.segment, tab === 'sessions' && { backgroundColor: theme.raised }]}
+              accessibilityLabel="Sessions"
+            >
+              <Text style={[styles.segmentLabel, { color: theme.text }]}>Sessions</Text>
+            </Pressable>
+          </View>
+
           <Pressable
-            onPress={() => setTab('bots')}
-            style={[styles.segment, tab === 'bots' && { backgroundColor: theme.raised }]}
-            accessibilityLabel="Bots"
+            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            accessibilityRole="button"
+            accessibilityLabel="New chat"
+            style={styles.barButton}
           >
-            <Text style={[styles.segmentLabel, { color: theme.text }]}>Bots</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setTab('sessions')}
-            style={[styles.segment, tab === 'sessions' && { backgroundColor: theme.raised }]}
-            accessibilityLabel="Sessions"
-          >
-            <Text style={[styles.segmentLabel, { color: theme.text }]}>Sessions</Text>
+            <Icon name="square.and.pencil" size={21} color={theme.text} />
           </Pressable>
         </GlassSurface>
-
-        <Pressable
-          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
-          accessibilityRole="button"
-          accessibilityLabel="New chat"
-        >
-          <GlassSurface style={styles.circleButton}>
-            <View style={styles.circleInner}>
-              <Icon name="square.and.pencil" size={21} color={theme.text} />
-            </View>
-          </GlassSurface>
-        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -394,27 +391,30 @@ const styles = StyleSheet.create({
     elevation: 10,
     left: 16,
     right: 16,
-    bottom: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   circleButton: { width: 56, height: 56, borderRadius: 28 },
   circleInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bottomBarGlass: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 60,
+    borderRadius: 30,
+    paddingHorizontal: 8,
+  },
+  barButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   segmented: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 28,
-    padding: 4,
-    height: 56,
+    borderRadius: 22,
+    gap: 2,
   },
   segment: {
-    paddingHorizontal: 26,
-    height: 48,
-    borderRadius: 24,
+    paddingHorizontal: 22,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentActive: {},
   segmentLabel: { fontSize: 17, fontWeight: '500' },
 });
