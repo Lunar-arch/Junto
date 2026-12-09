@@ -127,7 +127,12 @@ export default function ChatScreen() {
               );
             }
             return (
-              <Text style={[styles.agentText, { color: theme.text }]}>{item.text}</Text>
+              <View style={styles.agentTurn}>
+                <View style={styles.agentHeader}>
+                  <Icon name="sparkles" size={11} color={theme.accent} />
+                </View>
+                <Text style={[styles.agentText, { color: theme.text }]}>{item.text}</Text>
+              </View>
             );
           }}
         />
@@ -207,6 +212,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   userText: { fontSize: 17, lineHeight: 22 },
+  agentTurn: { gap: 4 },
+  agentHeader: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   agentText: { fontSize: 17, lineHeight: 23 },
   dotHeader: {
     position: 'absolute',
