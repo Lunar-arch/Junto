@@ -108,13 +108,6 @@ export default function ChatScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           keyboardDismissMode="interactive"
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Text style={[styles.emptyTitle, { color: theme.secondary }]}>
-                Say something to Junto
-              </Text>
-            </View>
-          }
           renderItem={({ item }) => {
             const isUser = item.role === 'user';
             if (isUser) {
@@ -202,8 +195,6 @@ const styles = StyleSheet.create({
   spinner: { paddingTop: 16 },
   error: { color: '#FF453A', paddingHorizontal: 20, paddingTop: 8 },
   list: { paddingHorizontal: 16, paddingTop: 74, paddingBottom: 18, gap: 14 },
-  emptyState: { paddingTop: 40, alignItems: 'center' },
-  emptyTitle: { fontSize: 17 },
   userRow: { alignItems: 'flex-end' },
   userBubble: {
     maxWidth: '82%',

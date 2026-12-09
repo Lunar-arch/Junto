@@ -8,6 +8,7 @@ appId: com.nathanbarcroft.junto
 - tapOn:
     point: "88%, 93%"
 - extendedWaitUntil:
-    visible: "Say something to Junto"
+    visible: "New chat"
     timeout: 20000
+- waitForAnimationToEnd
 - takeScreenshot: screenshots/chat-new
