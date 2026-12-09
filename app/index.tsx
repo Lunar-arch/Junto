@@ -197,7 +197,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   row: { flexDirection: 'row', gap: 10 },
-  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+  },
   primaryButton: {
     flex: 1,
     backgroundColor: colors.accent,
