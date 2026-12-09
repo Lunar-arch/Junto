@@ -26,7 +26,7 @@ const light: Theme = {
   tertiary: 'rgba(60,60,67,0.30)',
   separator: 'rgba(60,60,67,0.29)',
   fill: 'rgba(120,120,128,0.20)',
-  userBubble: '#E5E5EA',
+  userBubble: '#F2F2F7',
   accent: '#007AFF',
   onAccent: '#FFFFFF',
   glassTint: 'light',
