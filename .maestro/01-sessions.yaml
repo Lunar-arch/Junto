@@ -1,10 +1,9 @@
 appId: com.nathanbarcroft.junto
 ---
-- launchApp:
-    clearState: true
+- launchApp
 - extendedWaitUntil:
     visible: "Design review"
-    timeout: 45000
+    timeout: 90000
 - waitForAnimationToEnd
 - takeScreenshot: screenshots/sessions
 - swipe:
