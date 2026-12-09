@@ -5,7 +5,7 @@ appId: com.nathanbarcroft.junto
 - extendedWaitUntil:
     visible: "Design review"
     timeout: 90000
-- openLink: junto://voice
+- tapOn: "Voice mode"
 - extendedWaitUntil:
     visible: "On-device"
     timeout: 20000
