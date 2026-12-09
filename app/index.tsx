@@ -49,6 +49,7 @@ export default function SessionsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [tab, setTab] = useState<'sessions' | 'bots'>('sessions');
 
   useEffect(() => {
     loadHost().then((saved) => {
@@ -118,6 +119,9 @@ export default function SessionsScreen() {
     const meta = [count, workspace].filter(Boolean).join(' • ');
     const time = relativeLabel(typeof row.updated_at === 'number' ? row.updated_at : undefined);
 
+    const unread = row.unread === true;
+    const pinned = row.pinned === true;
+
     return (
       <Pressable
         key={id}
@@ -126,10 +130,14 @@ export default function SessionsScreen() {
         accessibilityLabel={title}
         style={({ pressed }) => [styles.sessionRow, pressed && { backgroundColor: theme.fill }]}
       >
+        {unread ? <View style={[styles.unreadDot, { backgroundColor: theme.accent }]} /> : null}
         <View style={styles.sessionText}>
-          <Text numberOfLines={1} style={[styles.sessionTitle, { color: theme.text }]}>
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text numberOfLines={1} style={[styles.sessionTitle, { color: theme.text }]}>
+              {title}
+            </Text>
+            {pinned ? <Icon name="pin.fill" size={11} color={theme.accent} /> : null}
+          </View>
           {meta ? (
             <Text numberOfLines={1} style={[styles.sessionMeta, { color: theme.secondary }]}>
               {meta}
@@ -233,12 +241,17 @@ export default function SessionsScreen() {
           </GlassSurface>
         )}
 
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Sessions</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>{tab === 'sessions' ? 'Sessions' : 'Bots'}</Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading ? <ActivityIndicator color={theme.accent} style={styles.spinner} /> : null}
 
-        {!loading && visibleSessions.length === 0 ? (
+        {tab === 'bots' ? (
+          <View style={styles.emptyRow}>
+            <Icon name="person.crop.circle" size={20} color={theme.tertiary} />
+            <Text style={[styles.emptyText, { color: theme.secondary }]}>No bots yet</Text>
+          </View>
+        ) : !loading && visibleSessions.length === 0 ? (
           <View style={styles.emptyRow}>
             <Icon name="text.bubble" size={20} color={theme.tertiary} />
             <Text style={[styles.emptyText, { color: theme.secondary }]}>
@@ -258,10 +271,18 @@ export default function SessionsScreen() {
         </GlassSurface>
 
         <GlassSurface style={styles.segmented}>
-          <Pressable style={styles.segment} accessibilityLabel="Bots">
+          <Pressable
+            onPress={() => setTab('bots')}
+            style={[styles.segment, tab === 'bots' && { backgroundColor: theme.raised }]}
+            accessibilityLabel="Bots"
+          >
             <Text style={[styles.segmentLabel, { color: theme.text }]}>Bots</Text>
           </Pressable>
-          <Pressable style={[styles.segment, styles.segmentActive, { backgroundColor: theme.raised }]}>
+          <Pressable
+            onPress={() => setTab('sessions')}
+            style={[styles.segment, tab === 'sessions' && { backgroundColor: theme.raised }]}
+            accessibilityLabel="Sessions"
+          >
             <Text style={[styles.segmentLabel, { color: theme.text }]}>Sessions</Text>
           </Pressable>
         </GlassSurface>
@@ -337,6 +358,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sessionText: { flex: 1, gap: 3 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  unreadDot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
   sessionTitle: { fontSize: 17, fontWeight: '600' },
   sessionMeta: { fontSize: 12 },
   sessionTime: { fontSize: 12, paddingTop: 2 },

@@ -26,7 +26,8 @@ const sessions = [
   created_at: now - age - 600,
   updated_at: now - age,
   archived: false,
-  pinned: false,
+  pinned: index === 0,
+  unread: index === 1,
 }));
 
 const longThread = [
