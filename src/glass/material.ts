@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 type GlassModule = typeof import('expo-glass-effect');
 
@@ -14,6 +14,7 @@ function loadGlass(): GlassModule | null {
 const glass = loadGlass();
 
 export const hasSystemGlass: boolean = (() => {
+  if (Platform.OS !== 'ios') return false;
   if (!glass) return false;
   try {
     return glass.isLiquidGlassAvailable() && glass.isGlassEffectAPIAvailable();
