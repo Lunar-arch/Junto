@@ -3,6 +3,9 @@ appId: com.nathanbarcroft.junto
 - launchApp:
     clearState: false
 - openLink: junto://voice
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Tap the dot to talk"
     timeout: 30000

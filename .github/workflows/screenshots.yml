@@ -55,6 +55,11 @@ jobs:
           restore-keys: |
             derived-${{ runner.os }}-
 
+      - name: Drop stale app products
+        run: |
+          rm -rf "$HOME/Library/Developer/Xcode/DerivedData/Build/Products/Release-iphonesimulator/Junto.app"
+          find "$HOME/Library/Developer/Xcode/DerivedData/Build/Intermediates.noindex" -maxdepth 2 -name "Junto.build" -type d -prune -exec rm -rf {} +
+
       - name: Build
         run: |
           xcodebuild \
