@@ -290,7 +290,7 @@ export default function SessionsScreen() {
         <Pressable
           accessibilityLabel="Settings"
           accessibilityRole="button"
-          hitSlop={8}
+          hitSlop={14}
           onPressIn={() => setSettingsOpen(true)}
           onPress={() => setSettingsOpen(true)}
           style={[styles.avatar, { marginLeft: 8, marginRight: 0, zIndex: 100 }]}
@@ -475,7 +475,7 @@ export default function SessionsScreen() {
       </View>
 
       {settingsOpen ? (
-        <View style={[styles.settingsOverlay, { backgroundColor: theme.canvas }]}>
+        <View style={[styles.settingsOverlay, { top: insets.top, backgroundColor: theme.canvas }]}>
           <View style={styles.settingsHeader}>
             <Text style={[styles.settingsTitle, { color: theme.text }]}>Settings</Text>
             <Pressable
@@ -534,9 +534,9 @@ const styles = StyleSheet.create({
   searchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   searchInput: { minWidth: 120, flex: 1, fontSize: 15, paddingVertical: 8, paddingRight: 6 },
   avatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#FFD60A',
     alignItems: 'center',
     justifyContent: 'center',
