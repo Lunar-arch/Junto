@@ -283,16 +283,18 @@ export default function SessionsScreen() {
               style={[styles.searchInput, { color: theme.text }]}
             />
           ) : null}
-          <Pressable
-            accessibilityLabel="Settings"
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={() => setSettingsOpen(true)}
-            style={styles.avatar}
-          >
-            <Text style={styles.avatarLabel}>N</Text>
-          </Pressable>
+
         </GlassSurface>
+
+        <Pressable
+          accessibilityLabel="Settings"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => setSettingsOpen(true)}
+          style={[styles.avatar, { marginLeft: 8, marginRight: 0 }]}
+        >
+          <Text style={styles.avatarLabel}>N</Text>
+        </Pressable>
       </View>
 
       {host ? (
