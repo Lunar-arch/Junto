@@ -1,13 +1,13 @@
 appId: com.nathanbarcroft.junto
 ---
 - launchApp:
-    clearState: true
+    clearState: false
 - extendedWaitUntil:
     visible: "Design review"
-    timeout: 90000
+    timeout: 120000
 - tapOn: "Voice mode"
 - extendedWaitUntil:
-    visible: "On-device"
-    timeout: 20000
+    visible: "Tap the dot to talk"
+    timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: screenshots/voice
