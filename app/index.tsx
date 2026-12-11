@@ -1,7 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
+  Alert,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -120,6 +123,40 @@ export default function SessionsScreen() {
     [router]
   );
 
+  const mutateSession = useCallback((sessionID: string, changes: Partial<SessionRow>) => {
+    setSessions((current) =>
+      current.map((row) => (sessionIdentifier(row) === sessionID ? { ...row, ...changes } : row))
+    );
+  }, []);
+
+  const presentSessionMenu = useCallback(
+    (row: SessionRow) => {
+      if (Platform.OS !== 'ios') return;
+      const sessionID = sessionIdentifier(row);
+      if (!sessionID) return;
+      const pinned = row.pinned === true;
+      const unread = row.unread === true;
+      const options = ['Cancel', pinned ? 'Unpin' : 'Pin', unread ? 'Mark as read' : 'Mark as unread', 'Rename', 'Delete'];
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options, cancelButtonIndex: 0, destructiveButtonIndex: 4 },
+        (index) => {
+          if (index === 1) mutateSession(sessionID, { pinned: !pinned });
+          if (index === 2) mutateSession(sessionID, { unread: !unread });
+          if (index === 3) {
+            Alert.prompt('Rename session', undefined, (text) => {
+              const title = text.trim();
+              if (title) mutateSession(sessionID, { title });
+            });
+          }
+          if (index === 4) {
+            setSessions((current) => current.filter((item) => sessionIdentifier(item) !== sessionID));
+          }
+        }
+      );
+    },
+    [mutateSession]
+  );
+
   const visibleSessions = useMemo(() => {
     const needle = search.trim().toLowerCase();
     if (!needle) return sessions;
@@ -143,6 +180,8 @@ export default function SessionsScreen() {
       <Pressable
         key={id}
         onPress={() => openSession(row)}
+        onLongPress={() => presentSessionMenu(row)}
+        delayLongPress={280}
         accessibilityRole="button"
         accessibilityLabel={title}
         style={({ pressed }) => [styles.sessionRow, pressed && { backgroundColor: theme.fill }]}
@@ -169,6 +208,7 @@ export default function SessionsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['top', 'bottom']}>
       <View style={styles.header}>
+        {searchOpen ? null : (
         <View style={styles.dotSlot}>
           <DotShader
             size={66}
@@ -178,8 +218,9 @@ export default function SessionsScreen() {
             onTap={() => router.push('/voice')}
           />
         </View>
+        )}
 
-        <GlassSurface style={styles.searchPill}>
+        <GlassSurface style={[styles.searchPill, searchOpen ? { flex: 1 } : null]}>
           <Pressable
             onPress={() => setSearchOpen((open) => !open)}
             accessibilityLabel="Search sessions"

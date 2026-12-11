@@ -22,6 +22,7 @@ export default function VoiceScreen() {
   const [muted, setMuted] = useState(false);
   const [routeIndex, setRouteIndex] = useState(0);
   const [speedIndex, setSpeedIndex] = useState(1);
+  const [serverNotice, setServerNotice] = useState(false);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -50,9 +51,27 @@ export default function VoiceScreen() {
         ))}
       </View>
 
+      {serverNotice ? (
+        <View style={styles.notice}>
+          <Icon name="bolt.horizontal" size={14} color="#0A84FF" />
+          <Text style={styles.noticeText}>No live stream provider</Text>
+          <Pressable
+            onPress={() => setServerNotice(false)}
+            accessibilityLabel="Dismiss"
+            style={styles.noticeClose}
+          >
+            <Icon name="xmark" size={12} color="#0A84FF" />
+          </Pressable>
+        </View>
+      ) : null}
+
       <View style={styles.bottomBar}>
         <Pressable
-          onPress={() => setRouteIndex((index) => (index + 1) % routes.length)}
+          onPress={() => {
+            const next = (routeIndex + 1) % routes.length;
+            setRouteIndex(next);
+            if (routes[next] === 'Server') setServerNotice(true);
+          }}
           accessibilityLabel="Voice pipeline"
         >
           <GlassSurface style={styles.menuPill}>
@@ -104,6 +123,19 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingBottom: 28,
   },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(10,132,255,0.16)',
+  },
+  noticeText: { color: '#0A84FF', fontSize: 15, fontWeight: '600', flex: 1 },
+  noticeClose: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   menuPill: { height: 40, paddingHorizontal: 18, borderRadius: radii.capsule, alignItems: 'center', justifyContent: 'center' },
   menuLabel: { color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
   micButton: { width: 78, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },

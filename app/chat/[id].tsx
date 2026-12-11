@@ -86,6 +86,8 @@ export default function ChatScreen() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [liveTurn, setLiveTurn] = useState<TranscriptMessage | null>(null);
   const [sending, setSending] = useState(false);
+  const [showScrollButton, setShowScrollButton] = useState(false);
+  const [composerFocused, setComposerFocused] = useState(false);
   const liveRef = useRef<TranscriptMessage | null>(null);
   const listRef = useRef<FlatList<TranscriptMessage>>(null);
   const [showSkeleton, setShowSkeleton] = useState(id !== 'new');
@@ -288,6 +290,12 @@ export default function ChatScreen() {
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
             keyboardDismissMode="interactive"
+            scrollEventThrottle={32}
+            onScroll={(event) => {
+              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+              const distance = contentSize.height - (contentOffset.y + layoutMeasurement.height);
+              setShowScrollButton(distance > 120);
+            }}
             renderItem={({ item }) => {
               const isUser = item.role === 'user';
               if (isUser) {
@@ -380,6 +388,17 @@ export default function ChatScreen() {
           />
         </View>
 
+        {showScrollButton ? (
+          <Pressable
+            onPress={() => listRef.current?.scrollToEnd({ animated: true })}
+            accessibilityLabel="Scroll to latest"
+            style={[styles.scrollButton, { backgroundColor: theme.surface }]}
+          >
+            <Icon name="chevron.down" size={16} color={theme.text} />
+          </Pressable>
+        ) : null}
+
+        {composerFocused ? null : (
         <View style={styles.controls}>
           <Pressable style={styles.controlChip} accessibilityLabel="Choose workspace path">
             <Icon name="folder" size={15} color={theme.secondary} />
@@ -397,6 +416,7 @@ export default function ChatScreen() {
             <Icon name="chevron.down" size={10} color={theme.secondary} />
           </Pressable>
         </View>
+        )}
 
         <GlassSurface style={styles.composer} effect="clear">
           <Pressable style={[styles.composerCircle, { backgroundColor: theme.fill }]} accessibilityLabel="Add">
@@ -405,6 +425,8 @@ export default function ChatScreen() {
           <TextInput
             value={draft}
             onChangeText={setDraft}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={() => setComposerFocused(false)}
             placeholder="Message"
             placeholderTextColor={theme.secondary}
             style={[styles.composerInput, { color: theme.text }]}
@@ -478,6 +500,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   controlLabel: { fontSize: 15 },
+  scrollButton: {
+    position: 'absolute',
+    right: 18,
+    bottom: 128,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
   composer: {
     marginHorizontal: 12,
     marginBottom: 6,
