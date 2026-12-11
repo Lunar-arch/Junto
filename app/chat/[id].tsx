@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
   Animated,
   FlatList,
@@ -8,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  Platform,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -81,11 +83,74 @@ export default function ChatScreen() {
   const [loading, setLoading] = useState(id !== 'new');
   const [error, setError] = useState<string | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [liveTurn, setLiveTurn] = useState<TranscriptMessage | null>(null);
+  const liveRef = useRef<TranscriptMessage | null>(null);
   const [showSkeleton, setShowSkeleton] = useState(id !== 'new');
   const skeletonOpacity = useRef(new Animated.Value(1)).current;
   const contentOpacity = useRef(new Animated.Value(id === 'new' ? 1 : 0)).current;
 
   const gateway = useMemo(() => (host ? new HermesGateway(host) : null), [host]);
+
+  useEffect(() => {
+    if (!gateway || !id || id === 'new') return;
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+
+    const updateLive = (next: TranscriptMessage | null) => {
+      liveRef.current = next;
+      setLiveTurn(next);
+    };
+
+    const handleEvent = (params: Record<string, unknown>) => {
+      if (!active) return;
+      const type = String(params.type ?? '');
+      const payload = (params.payload ?? {}) as Record<string, unknown>;
+      const session = params.session_id ?? payload.session_id;
+      if (typeof session === 'string' && session !== id) return;
+
+      if (type === 'message.delta') {
+        const chunk = typeof payload.text === 'string' ? payload.text : '';
+        if (!chunk) return;
+        const current = liveRef.current ?? { id: 'live', role: 'assistant', text: '' };
+        updateLive({ ...current, text: current.text + chunk });
+      } else if (type === 'reasoning.delta') {
+        const chunk = typeof payload.text === 'string' ? payload.text : '';
+        if (!chunk) return;
+        const current = liveRef.current ?? { id: 'live', role: 'assistant', text: '' };
+        updateLive({ ...current, reasoning: (current.reasoning ?? '') + chunk });
+      } else if (type === 'tool.start' || type === 'tool.complete') {
+        const name = String(payload.name ?? payload.tool ?? 'tool');
+        const status = type === 'tool.complete'
+          ? String(payload.status ?? (payload.failed === true ? 'failed' : 'done'))
+          : 'running';
+        const current = liveRef.current ?? { id: 'live', role: 'assistant', text: '' };
+        const tools = [...(current.tools ?? [])];
+        const index = tools.findIndex((tool) => tool.name === name && tool.status === 'running');
+        if (index >= 0) tools[index] = { name, status };
+        else tools.push({ name, status });
+        updateLive({ ...current, tools });
+      } else if (type === 'message.complete') {
+        const done = liveRef.current;
+        if (done && (done.text.trim().length > 0 || (done.tools?.length ?? 0) > 0)) {
+          setMessages((current) => [...current, { ...done, id: `live-${Date.now()}` }]);
+        }
+        updateLive(null);
+      }
+    };
+
+    gateway
+      .connect()
+      .then(() => {
+        if (!active) return;
+        unsubscribe = gateway.subscribe(handleEvent);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [gateway, id]);
 
   useEffect(() => {
     loadHost().then(setHost);
@@ -186,7 +251,7 @@ export default function ChatScreen() {
 
         <Animated.View style={{ flex: 1, opacity: contentOpacity }}>
           <FlatList
-            data={messages}
+            data={liveTurn ? [...messages, liveTurn] : messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
             keyboardDismissMode="interactive"
@@ -196,9 +261,22 @@ export default function ChatScreen() {
                 const isRetrying = retryingId === item.id;
                 return (
                   <View style={styles.userRow}>
-                    <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
+                    <Pressable
+                      style={[styles.userBubble, { backgroundColor: theme.userBubble }]}
+                      onLongPress={() => {
+                        if (Platform.OS !== 'ios') return;
+                        ActionSheetIOS.showActionSheetWithOptions(
+                          { options: ['Cancel', 'Retry', 'Edit in composer'], cancelButtonIndex: 0 },
+                          (index) => {
+                            if (index === 1) retry(item);
+                            if (index === 2) setDraft(item.text);
+                          }
+                        );
+                      }}
+                      delayLongPress={280}
+                    >
                       <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
-                    </View>
+                    </Pressable>
                     <Pressable
                       onPress={() => retry(item)}
                       disabled={isRetrying}
