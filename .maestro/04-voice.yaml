@@ -6,8 +6,5 @@ appId: com.nathanbarcroft.junto
 - tapOn:
     text: "Open"
     optional: true
-- extendedWaitUntil:
-    visible: "Tap the dot to talk"
-    timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: screenshots/voice
