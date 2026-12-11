@@ -56,6 +56,7 @@ export default function SessionsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [tab, setTab] = useState<'sessions' | 'bots'>('sessions');
   const [refreshing, setRefreshing] = useState(false);
   const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting');
@@ -170,11 +171,30 @@ export default function SessionsScreen() {
     [mutateSession]
   );
 
+  const projects = useMemo(() => {
+    const names = sessions
+      .map((row) =>
+        typeof row.workspace === 'string' && row.workspace.length > 0
+          ? row.workspace.split('/').filter(Boolean).pop() ?? null
+          : null
+      )
+      .filter((name): name is string => Boolean(name));
+    return Array.from(new Set(names)).sort();
+  }, [sessions]);
+
   const visibleSessions = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    if (!needle) return sessions;
-    return sessions.filter((row) => String(row.title ?? '').toLowerCase().includes(needle));
-  }, [search, sessions]);
+    let rows = sessions;
+    if (projectFilter) {
+      rows = rows.filter(
+        (row) =>
+          typeof row.workspace === 'string' &&
+          (row.workspace.split('/').filter(Boolean).pop() ?? '') === projectFilter
+      );
+    }
+    if (!needle) return rows;
+    return rows.filter((row) => String(row.title ?? '').toLowerCase().includes(needle));
+  }, [projectFilter, search, sessions]);
 
   const renderSession = (row: SessionRow) => {
     const id = sessionIdentifier(row) ?? '';
@@ -298,6 +318,17 @@ export default function SessionsScreen() {
               accessibilityRole="button"
               accessibilityLabel={link.title}
               style={({ pressed }) => [styles.utilityRow, pressed && { opacity: 0.5 }]}
+              onPress={() => {
+                if (link.title !== 'Projects' || Platform.OS !== 'ios') return;
+                const options = ['Cancel', 'All sessions', ...projects];
+                ActionSheetIOS.showActionSheetWithOptions(
+                  { options, cancelButtonIndex: 0 },
+                  (index) => {
+                    if (index === 0) return;
+                    setProjectFilter(index === 1 ? null : options[index]);
+                  }
+                );
+              }}
             >
               <View style={styles.utilityIcon}>
                 <Icon name={link.icon} size={21} color={theme.text} />
@@ -345,7 +376,20 @@ export default function SessionsScreen() {
           </GlassSurface>
         )}
 
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>{tab === 'sessions' ? 'Sessions' : 'Bots'}</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            {tab === 'sessions' ? 'Sessions' : 'Bots'}
+          </Text>
+          {projectFilter ? (
+            <Pressable
+              onPress={() => setProjectFilter(null)}
+              style={[styles.filterChip, { backgroundColor: theme.surface }]}
+            >
+              <Text style={[styles.filterLabel, { color: theme.secondary }]}>{projectFilter}</Text>
+              <Icon name="xmark" size={10} color={theme.secondary} />
+            </Pressable>
+          ) : null}
+        </View>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -482,6 +526,9 @@ const styles = StyleSheet.create({
   },
   utilityIcon: { width: 28, alignItems: 'center' },
   utilityLabel: { fontSize: 17, fontWeight: '600', flex: 1 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 24 },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+  filterLabel: { fontSize: 12, fontWeight: '500' },
   sectionTitle: {
     fontSize: 22,
     fontWeight: '700',
