@@ -577,8 +577,8 @@ const styles = StyleSheet.create({
   segmentedGlass: {
     position: 'absolute',
     left: '50%',
-    marginLeft: -104,
-    width: 208,
+    marginLeft: -97,
+    width: 194,
     height: 60,
     borderRadius: 30,
     paddingHorizontal: 6,

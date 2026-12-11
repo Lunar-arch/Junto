@@ -35,6 +35,7 @@ import { ChatTranscriptSkeleton } from '@/components/Skeleton';
 import { MenuView } from '@expo/ui/community/menu';
 import type { MenuAction } from '@expo/ui/community/menu';
 import { NativeMenuOverlay } from '@/components/NativeMenuOverlay';
+import { NativeMenuButton } from '@/components/NativeMenuButton';
 import { Markdown } from '@/components/Markdown';
 import {
   ApprovalCard,
@@ -793,27 +794,31 @@ export default function ChatScreen() {
                 onBlur={() => setComposerFocused(false)}
                 placeholder="Message"
                 placeholderTextColor={theme.secondary}
-                style={[styles.composerInput, { color: theme.text }]}
-                multiline
+                style={[
+                  styles.composerInput,
+                  composerExpanded ? styles.composerInputExpanded : styles.composerInputCollapsed,
+                  { color: theme.text },
+                ]}
+                multiline={composerExpanded}
               />
 
               {composerExpanded ? null : (
                 <>
-                  <MenuView
-                    style={styles.modelChip}
+                  <NativeMenuButton
+                    style={styles.modelChipWrap}
                     actions={modelActions}
-                    onPressAction={({ nativeEvent }) => setModel(nativeEvent.event)}
+                    onAction={(action) => setModel(action)}
                   >
                     <View style={styles.modelChip}>
                       <Icon name="cpu" size={16} color={theme.secondary} />
                       <Icon name="chevron.down" size={9} color={theme.secondary} />
                     </View>
-                  </MenuView>
+                  </NativeMenuButton>
 
-                  <MenuView
-                    style={styles.toolButton}
+                  <NativeMenuButton
+                    style={styles.toolButtonWrap}
                     actions={voiceActions}
-                    onPressAction={({ nativeEvent }) => onVoiceAction(nativeEvent.event)}
+                    onAction={(action) => onVoiceAction(action)}
                   >
                     <View style={styles.toolButton}>
                       {recording ? (
@@ -822,7 +827,7 @@ export default function ChatScreen() {
                         <Icon name="mic.fill" size={17} color={theme.text} />
                       )}
                     </View>
-                  </MenuView>
+                  </NativeMenuButton>
 
                   <Pressable
                     onPress={async () => {
@@ -1015,16 +1020,20 @@ const styles = StyleSheet.create({
   slashName: { fontSize: 15, fontWeight: '600', width: 92 },
   slashDescription: { fontSize: 13, flex: 1 },
   composerArea: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10, gap: 8 },
-  collapsedComposer: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, paddingVertical: 6 },
-  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
+  collapsedComposer: { width: '100%', borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, paddingVertical: 6 },
+  composerRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
   collapsedToolCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   collapsedSend: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   inputShell: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 9, minHeight: 44, justifyContent: 'center' },
-  composerInput: { fontSize: 17, lineHeight: 22, maxHeight: 132, minHeight: 38, paddingTop: 4, paddingBottom: 12, textAlignVertical: 'center' },
+  composerInput: { flex: 1, fontSize: 17, lineHeight: 22 },
+  composerInputCollapsed: { paddingVertical: 0 },
+  composerInputExpanded: { maxHeight: 132, minHeight: 38, paddingTop: 8, paddingBottom: 8, textAlignVertical: 'center' },
   composerToolbar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 2 },
   toolCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  toolButton: { width: 36, height: 34, alignItems: 'center', justifyContent: 'center' },
-  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 4, marginLeft: 2 },
+  toolButton: { width: 36, flexGrow: 0, height: 34, alignItems: 'center', justifyContent: 'center' },
+  modelChipWrap: { width: 46, height: 34, justifyContent: 'center', flexGrow: 0 },
+  toolButtonWrap: { width: 36, height: 34, justifyContent: 'center', flexGrow: 0 },
+  modelChip: { width: 46, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 34 },
   modelLabel: { fontSize: 13, fontWeight: '500' },
   attachmentStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   attachmentThumb: { width: 54, height: 54, borderRadius: 12, overflow: 'hidden' },
