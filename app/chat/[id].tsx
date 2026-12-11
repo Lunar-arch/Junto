@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
@@ -20,7 +21,15 @@ import { FadeInImage } from '@/components/FadeInImage';
 import { Icon } from '@/components/Icon';
 import { ChatTranscriptSkeleton } from '@/components/Skeleton';
 import { Markdown } from '@/components/Markdown';
-import { ApprovalCard, ReasoningRow, ToolCallsGroup, type ApprovalContent, type ToolCall } from '@/components/TranscriptCards';
+import {
+  ApprovalCard,
+  ClarificationCard,
+  ReasoningRow,
+  ToolCallsGroup,
+  type ApprovalContent,
+  type ClarificationContent,
+  type ToolCall,
+} from '@/components/TranscriptCards';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
 import type { HostConfig } from '@/networking/host';
@@ -35,7 +44,21 @@ type TranscriptMessage = {
   reasoning?: string;
   tools?: ToolCall[];
   approval?: ApprovalContent;
+  clarification?: ClarificationContent;
 };
+
+const SLASH_COMMANDS = [
+  { name: 'new', description: 'Start a new session' },
+  { name: 'clear', description: 'Clear the transcript' },
+  { name: 'model', description: 'Switch model' },
+  { name: 'workspace', description: 'Change workspace' },
+  { name: 'reasoning', description: 'Set reasoning effort' },
+  { name: 'stop', description: 'Stop the current turn' },
+  { name: 'retry', description: 'Retry the last turn' },
+  { name: 'compress', description: 'Compress context' },
+  { name: 'branch', description: 'Fork this session' },
+  { name: 'status', description: 'Show session status' },
+];
 
 function decodeMessage(raw: unknown, index: number): TranscriptMessage {
   if (typeof raw !== 'object' || raw === null) {
@@ -69,7 +92,16 @@ function decodeMessage(raw: unknown, index: number): TranscriptMessage {
               : undefined,
         }
       : undefined;
-  return { id, role, text, reasoning, tools, approval };
+  const clarification =
+    typeof row.clarification === 'object' && row.clarification !== null
+      ? {
+          question: String((row.clarification as Record<string, unknown>).question ?? ''),
+          options: Array.isArray((row.clarification as Record<string, unknown>).options)
+            ? ((row.clarification as Record<string, unknown>).options as unknown[]).map(String)
+            : [],
+        }
+      : undefined;
+  return { id, role, text, reasoning, tools, approval, clarification };
 }
 
 const imagePattern = /!\[[^\]]*\]\((https?:[^)]+)\)/;
@@ -88,6 +120,10 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
+  const slashQuery = draft.startsWith('/') && !draft.includes(' ') ? draft.slice(1).toLowerCase() : null;
+  const slashMatches = slashQuery === null
+    ? []
+    : SLASH_COMMANDS.filter((command) => command.name.startsWith(slashQuery)).slice(0, 5);
   const liveRef = useRef<TranscriptMessage | null>(null);
   const listRef = useRef<FlatList<TranscriptMessage>>(null);
   const [showSkeleton, setShowSkeleton] = useState(id !== 'new');
@@ -258,6 +294,24 @@ export default function ChatScreen() {
     setSending(false);
   }, [draft, submitText]);
 
+  const presentAssistantMenu = useCallback(
+    (message: TranscriptMessage) => {
+      if (Platform.OS !== 'ios') return;
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['Cancel', 'Copy', 'Regenerate'], cancelButtonIndex: 0 },
+        (index) => {
+          if (index === 1) Clipboard.setStringAsync(message.text);
+          if (index === 2) {
+            const position = messages.findIndex((item) => item.id === message.id);
+            const prior = messages.slice(0, position).reverse().find((item) => item.role === 'user');
+            if (prior) submitText(prior.text);
+          }
+        }
+      );
+    },
+    [messages, submitText]
+  );
+
   const retry = useCallback(
     async (message: TranscriptMessage) => {
       setRetryingId(message.id);
@@ -307,10 +361,11 @@ export default function ChatScreen() {
                       onLongPress={() => {
                         if (Platform.OS !== 'ios') return;
                         ActionSheetIOS.showActionSheetWithOptions(
-                          { options: ['Cancel', 'Retry', 'Edit in composer'], cancelButtonIndex: 0 },
+                          { options: ['Cancel', 'Copy', 'Retry', 'Edit in composer'], cancelButtonIndex: 0 },
                           (index) => {
-                            if (index === 1) retry(item);
-                            if (index === 2) setDraft(item.text);
+                            if (index === 1) Clipboard.setStringAsync(item.text);
+                            if (index === 2) retry(item);
+                            if (index === 3) setDraft(item.text);
                           }
                         );
                       }}
@@ -339,7 +394,7 @@ export default function ChatScreen() {
               const body = match ? item.text.replace(match[0], '').trim() : item.text;
 
               return (
-                <View style={styles.agentTurn}>
+                <Pressable style={styles.agentTurn} onLongPress={() => presentAssistantMenu(item)} delayLongPress={280}>
                   <View style={styles.agentHeader}>
                     <Icon name="sparkles" size={11} color={theme.accent} />
                   </View>
@@ -360,7 +415,10 @@ export default function ChatScreen() {
                       style={{ marginTop: 8 }}
                     />
                   ) : null}
-                </View>
+                  {item.clarification ? (
+                    <ClarificationCard clarification={item.clarification} theme={theme} />
+                  ) : null}
+                </Pressable>
               );
             }}
           />
@@ -417,6 +475,23 @@ export default function ChatScreen() {
           </Pressable>
         </View>
         )}
+
+        {slashMatches.length > 0 ? (
+          <View style={[styles.slashPanel, { backgroundColor: theme.surface }]}>
+            {slashMatches.map((command) => (
+              <Pressable
+                key={command.name}
+                onPress={() => setDraft(`/${command.name} `)}
+                style={styles.slashRow}
+              >
+                <Text style={[styles.slashName, { color: theme.text }]}>/{command.name}</Text>
+                <Text style={[styles.slashDescription, { color: theme.secondary }]} numberOfLines={1}>
+                  {command.description}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
         <GlassSurface style={styles.composer} effect="clear">
           <Pressable style={[styles.composerCircle, { backgroundColor: theme.fill }]} accessibilityLabel="Add">
@@ -514,6 +589,10 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
+  slashPanel: { marginHorizontal: 12, marginBottom: 6, borderRadius: 14, padding: 6 },
+  slashRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  slashName: { fontSize: 15, fontWeight: '600', width: 92 },
+  slashDescription: { fontSize: 13, flex: 1 },
   composer: {
     marginHorizontal: 12,
     marginBottom: 6,

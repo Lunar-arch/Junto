@@ -146,6 +146,40 @@ export function ApprovalCard({ approval, theme }: ApprovalProps) {
   );
 }
 
+export type ClarificationContent = {
+  question: string;
+  options: string[];
+};
+
+export function ClarificationCard({ clarification, theme }: { clarification: ClarificationContent; theme: Theme }) {
+  const [answer, setAnswer] = useState<string | null>(null);
+
+  return (
+    <View style={[styles.approvalCard, { backgroundColor: theme.surface }]}>
+      <View style={styles.approvalHeader}>
+        <Icon name="questionmark.circle" size={15} color={theme.accent} />
+        <Text style={[styles.approvalTitle, { color: theme.text }]}>Quick question</Text>
+      </View>
+      <Text style={[styles.approvalDescription, { color: theme.text }]}>{clarification.question}</Text>
+      {answer ? (
+        <Text style={[styles.resolvedText, { color: theme.secondary }]}>Answered: {answer}</Text>
+      ) : (
+        <View style={styles.approvalActions}>
+          {clarification.options.map((option) => (
+            <Pressable
+              key={option}
+              onPress={() => setAnswer(option)}
+              style={[styles.secondaryApproval, { borderColor: theme.separator }]}
+            >
+              <Text style={[styles.secondaryApprovalLabel, { color: theme.text }]}>{option}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   logRow: {
     flexDirection: 'row',

@@ -113,6 +113,10 @@ function conversation(id) {
       command: 'xcodebuild -workspace Hermex.xcworkspace -scheme HermesMobile -destination generic/platform=iOS build',
       scope: 'Writes derived data under ~/Library/Developer/Xcode',
     } },
+    7: { clarification: {
+      question: 'Which account should I use for the release build?',
+      options: ['Personal team', 'Work account', 'Let me choose each time'],
+    } },
     5: { tool_calls: [
       { name: 'read_file', status: 'done' },
       { name: 'apply_patch', status: 'done' },
