@@ -241,7 +241,7 @@ export default function SessionsScreen() {
             <Text style={[styles.searchLabel, { color: theme.secondary }]}>Search</Text>
           )}
           <Pressable
-            onPress={() => {}}
+            onPress={() => router.push('/settings')}
             accessibilityLabel="Settings"
             style={styles.avatar}
           >
