@@ -37,6 +37,7 @@ export default function VoiceScreen() {
   const params = useLocalSearchParams<{ id?: string; title?: string }>();
   const [host, setHost] = useState<HostConfig | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  const docked = lines.length >= 2;
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
@@ -197,8 +198,12 @@ export default function VoiceScreen() {
         </GlassSurface>
       </Pressable>
 
-      <Pressable style={styles.stage} onPress={toggleListening} accessibilityLabel="Talk to Junto">
-        <DotShader size={260} tint="#0A84FF" background="#000000" interactive />
+      <Pressable
+        style={[styles.stage, docked ? styles.stageDocked : null]}
+        onPress={toggleListening}
+        accessibilityLabel="Talk to Junto"
+      >
+        <DotShader size={docked ? 96 : 260} tint="#0A84FF" background="#000000" interactive />
         <Text style={styles.status}>
           {status === 'thinking' ? <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" /> : null}
           {status === 'thinking' ? ' ' : ''}
@@ -206,9 +211,9 @@ export default function VoiceScreen() {
         </Text>
       </Pressable>
 
-      <View style={styles.transcript}>
+      <View style={[styles.transcript, docked ? styles.transcriptDocked : null]}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        {lines.slice(-4).map((line, index) => (
+        {lines.slice(docked ? -6 : -4).map((line, index) => (
           <Text key={index} style={[styles.line, line.isUser ? styles.userLine : styles.agentLine]}>
             {line.text}
           </Text>
@@ -282,8 +287,10 @@ const styles = StyleSheet.create({
   close: { position: 'absolute', top: 14, right: 16, zIndex: 2 },
   closeGlass: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  stageDocked: { flex: 0, paddingTop: 24, paddingBottom: 8, gap: 6 },
   status: { color: 'rgba(255,255,255,0.55)', fontSize: 14 },
   transcript: { paddingHorizontal: 20, gap: 14, maxHeight: 240, paddingBottom: 12 },
+  transcriptDocked: { flex: 1, maxHeight: undefined, justifyContent: 'flex-end' },
   line: { fontSize: 20, lineHeight: 26 },
   userLine: { color: 'rgba(255,255,255,0.50)', fontStyle: 'italic' },
   agentLine: { color: 'rgba(255,255,255,0.94)' },
