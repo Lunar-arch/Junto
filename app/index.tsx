@@ -57,6 +57,7 @@ export default function SessionsScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTab] = useState<'sessions' | 'bots'>('sessions');
   const [refreshing, setRefreshing] = useState(false);
+  const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting');
 
   useEffect(() => {
     loadHost().then((saved) => {
@@ -71,11 +72,14 @@ export default function SessionsScreen() {
   const refresh = useCallback(async (target: HostConfig) => {
     setLoading(true);
     setError(null);
+    setConnection((current) => (current === 'offline' ? 'connecting' : current));
     try {
       const page = await listSessions(target);
       setSessions(page.sessions);
+      setConnection('online');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Failed to load sessions');
+      setConnection('offline');
     } finally {
       setLoading(false);
     }
@@ -250,6 +254,27 @@ export default function SessionsScreen() {
         </GlassSurface>
       </View>
 
+      {host ? (
+        <View style={styles.connectionRow}>
+          <View
+            style={[
+              styles.connectionDot,
+              {
+                backgroundColor:
+                  connection === 'online' ? '#30D158' : connection === 'offline' ? '#FF453A' : theme.tertiary,
+              },
+            ]}
+          />
+          <Text style={[styles.connectionLabel, { color: theme.secondary }]} numberOfLines={1}>
+            {connection === 'online'
+              ? `Connected · ${host.baseURL.replace(/^https?:\/\//, '')}`
+              : connection === 'offline'
+                ? 'Offline · showing last sessions'
+                : 'Connecting…'}
+          </Text>
+        </View>
+      ) : null}
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -392,6 +417,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 16,
   },
+  connectionRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 26, paddingTop: 2 },
+  connectionDot: { width: 7, height: 7, borderRadius: 4 },
+  connectionLabel: { fontSize: 12 },
   dotSlot: { width: 90, height: 66, justifyContent: 'center' },
   searchPill: {
     flex: 1,
