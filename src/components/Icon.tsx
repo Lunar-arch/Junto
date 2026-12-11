@@ -38,6 +38,7 @@ const symbolMap: Record<string, string> = {
   'bolt.horizontal': 'flash-outline',
   'questionmark.circle': 'help-circle-outline',
   'speaker.wave.2': 'volume-high',
+  'stop.fill': 'stop',
 };
 
 const ioniconsMap: Record<string, string> = {
@@ -67,6 +68,7 @@ const ioniconsMap: Record<string, string> = {
   'bolt.horizontal': 'flash-outline',
   'questionmark.circle': 'help-circle-outline',
   'speaker.wave.2': 'volume-high',
+  'stop.fill': 'stop',
 };
 
 export function Icon({ name, size = 21, color, weight = 'semibold' }: Props) {

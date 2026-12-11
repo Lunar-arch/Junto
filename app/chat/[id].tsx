@@ -130,6 +130,7 @@ export default function ChatScreen() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [liveTurn, setLiveTurn] = useState<TranscriptMessage | null>(null);
   const [sending, setSending] = useState(false);
+  const busy = sending || liveTurn !== null;
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -718,13 +719,29 @@ export default function ChatScreen() {
             )}
           </Pressable>
           <Pressable
-            onPress={send}
-            disabled={sending}
-            style={[styles.sendButton, { backgroundColor: theme.accent, opacity: sending ? 0.6 : 1 }]}
-            accessibilityLabel="Send"
+            onPress={async () => {
+              if (!busy) {
+                send();
+                return;
+              }
+              if (!gateway || !host) return;
+              try {
+                await gateway.call('session.interrupt', {
+                  session_id: id,
+                  profile: host.profile ?? null,
+                });
+              } catch {
+                // The turn may already be finished.
+              }
+              setSending(false);
+              setLiveTurn(null);
+              liveRef.current = null;
+            }}
+            style={[styles.sendButton, { backgroundColor: theme.accent }]}
+            accessibilityLabel={busy ? 'Stop' : 'Send'}
           >
-            {sending ? (
-              <ActivityIndicator size="small" color={theme.onAccent} />
+            {busy ? (
+              <Icon name="stop.fill" size={14} color={theme.onAccent} weight="bold" />
             ) : (
               <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
             )}
