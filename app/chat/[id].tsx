@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -13,6 +14,7 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Pressable,
   StyleSheet,
@@ -41,6 +43,7 @@ import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
 import type { HostConfig } from '@/networking/host';
 import { synthesizeSpeech, transcribeAudio } from '@/networking/audio';
+import { imageReference, uploadImage } from '@/networking/uploads';
 import { getSessionMessages } from '@/networking/rest';
 import { loadHost } from '@/storage/secure';
 import { useTheme } from '@/theme/tokens';
@@ -53,6 +56,7 @@ type TranscriptMessage = {
   tools?: ToolCall[];
   approval?: ApprovalContent;
   clarification?: ClarificationContent;
+  images?: string[];
 };
 
 const SLASH_COMMANDS = [
@@ -130,6 +134,8 @@ export default function ChatScreen() {
   const [composerFocused, setComposerFocused] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [attachments, setAttachments] = useState<{ uri: string; name: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const player = useAudioPlayer();
   const [speaking, setSpeaking] = useState(false);
@@ -294,18 +300,59 @@ export default function ChatScreen() {
     [gateway, host?.profile, id, router]
   );
 
+  const pickImages = useCallback(async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError('Photo library permission denied');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: 4,
+      quality: 0.85,
+    });
+    if (result.canceled) return;
+    setAttachments((current) => [
+      ...current,
+      ...result.assets.map((asset, index) => ({
+        uri: asset.uri,
+        name: asset.fileName ?? `image-${Date.now()}-${index}.jpg`,
+      })),
+    ].slice(0, 4));
+  }, []);
+
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text && attachments.length === 0) return;
+    if (!host) return;
     setDraft('');
-    setMessages((current) => [
-      ...current,
-      { id: `local-${Date.now()}`, role: 'user', text },
-    ]);
     setSending(true);
-    await submitText(text);
-    setSending(false);
-  }, [draft, submitText]);
+    setUploading(attachments.length > 0);
+    try {
+      let prompt = text;
+      if (attachments.length > 0) {
+        const references: string[] = [];
+        for (const attachment of attachments) {
+          const uploaded = await uploadImage(host, attachment.uri, attachment.name);
+          references.push(imageReference(uploaded.path));
+        }
+        prompt = [text, ...references].filter(Boolean).join('\n\n');
+      }
+      const imageURIs = attachments.map((attachment) => attachment.uri);
+      setAttachments([]);
+      setMessages((current) => [
+        ...current,
+        { id: `local-${Date.now()}`, role: 'user', text, images: imageURIs },
+      ]);
+      await submitText(prompt);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not send attachments');
+    } finally {
+      setUploading(false);
+      setSending(false);
+    }
+  }, [attachments, draft, host, submitText]);
 
   const presentAssistantMenu = useCallback(
     (message: TranscriptMessage) => {
@@ -425,7 +472,16 @@ export default function ChatScreen() {
                       }}
                       delayLongPress={280}
                     >
-                      <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
+                      {item.text ? (
+                        <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
+                      ) : null}
+                      {item.images && item.images.length > 0 ? (
+                        <View style={styles.bubbleImages}>
+                          {item.images.map((uri) => (
+                            <Image key={uri} source={{ uri }} style={styles.bubbleImage} />
+                          ))}
+                        </View>
+                      ) : null}
                     </Pressable>
                     <Pressable
                       onPress={() => retry(item)}
@@ -560,8 +616,31 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
+        {attachments.length > 0 ? (
+          <View style={styles.attachmentStrip}>
+            {attachments.map((attachment) => (
+              <View key={attachment.uri} style={styles.attachmentThumb}>
+                <Image source={{ uri: attachment.uri }} style={styles.attachmentImage} />
+                <Pressable
+                  onPress={() =>
+                    setAttachments((current) => current.filter((item) => item.uri !== attachment.uri))
+                  }
+                  style={styles.attachmentRemove}
+                  accessibilityLabel="Remove attachment"
+                >
+                  <Icon name="xmark" size={10} color="#FFFFFF" />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <GlassSurface style={styles.composer} effect="clear">
-          <Pressable style={[styles.composerCircle, { backgroundColor: theme.fill }]} accessibilityLabel="Add">
+          <Pressable
+            style={[styles.composerCircle, { backgroundColor: theme.fill }]}
+            accessibilityLabel="Add"
+            onPress={pickImages}
+          >
             <Icon name="plus" size={18} color={theme.text} />
           </Pressable>
           <TextInput
@@ -696,6 +775,22 @@ const styles = StyleSheet.create({
   composerInput: { flex: 1, fontSize: 17, maxHeight: 120, paddingTop: 5, paddingBottom: 5 },
   modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   modelLabel: { fontSize: 13, fontWeight: '500' },
+  attachmentStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
+  attachmentThumb: { width: 54, height: 54, borderRadius: 12, overflow: 'hidden' },
+  attachmentImage: { width: '100%', height: '100%' },
+  attachmentRemove: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bubbleImages: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  bubbleImage: { width: 132, height: 96, borderRadius: 10 },
   recordingDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#FF453A' },
   composerIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, width: 36, height: 32 },
   sendButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
