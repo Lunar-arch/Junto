@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
+import * as SecureStore from 'expo-secure-store';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -220,6 +221,9 @@ export default function ChatScreen() {
     loadHost().then((value) => {
       setHost(value);
       if (value?.profile) setProfile(value.profile);
+    });
+    SecureStore.getItemAsync('junto.defaultModel').then((value) => {
+      if (value) setModel(value);
     });
   }, []);
 

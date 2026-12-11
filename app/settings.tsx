@@ -1,5 +1,6 @@
+import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { loadHost } from '@/storage/secure';
 import { accentOptions, useTheme, useThemeControls, type Appearance } from '@/theme/tokens';
@@ -15,6 +16,32 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const { appearance, setAppearance, accentKey, setAccentKey } = useThemeControls();
   const [host, setHost] = useState<HostConfig | null>(null);
+  const [defaultModel, setDefaultModel] = useState('Hermes 4');
+  const [thinking, setThinking] = useState('Medium');
+  const [haptics, setHaptics] = useState(true);
+
+  useEffect(() => {
+    SecureStore.getItemAsync('junto.defaultModel').then((value) => {
+      if (value) setDefaultModel(value);
+    });
+    SecureStore.getItemAsync('junto.thinking').then((value) => {
+      if (value) setThinking(value);
+    });
+    SecureStore.getItemAsync('junto.haptics').then((value) => {
+      if (value) setHaptics(value !== 'off');
+    });
+  }, []);
+
+  const choose = (title: string, options: string[], current: string, apply: (value: string) => void) => {
+    if (Platform.OS !== 'ios') return;
+    const list = ['Cancel', ...options];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: list, cancelButtonIndex: 0, title },
+      (index) => {
+        if (index > 0) apply(list[index]);
+      }
+    );
+  };
 
   useEffect(() => {
     loadHost().then(setHost);
@@ -64,6 +91,44 @@ export default function SettingsScreen() {
             </Pressable>
           );
         })}
+      </View>
+
+      <Text style={[styles.sectionTitle, { color: theme.secondary }]}>CHAT</Text>
+      <View style={[styles.card, { backgroundColor: theme.surface }]}>
+        <Pressable
+          style={styles.row}
+          onPress={() =>
+            choose('Default model', ['Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'], defaultModel, (value) => {
+              setDefaultModel(value);
+              SecureStore.setItemAsync('junto.defaultModel', value);
+            })
+          }
+        >
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Default model</Text>
+          <Text style={[styles.rowValue, { color: theme.secondary }]}>{defaultModel}</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}
+          onPress={() =>
+            choose('Thinking effort', ['Low', 'Medium', 'High'], thinking, (value) => {
+              setThinking(value);
+              SecureStore.setItemAsync('junto.thinking', value);
+            })
+          }
+        >
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Thinking effort</Text>
+          <Text style={[styles.rowValue, { color: theme.secondary }]}>{thinking}</Text>
+        </Pressable>
+        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Haptics</Text>
+          <Switch
+            value={haptics}
+            onValueChange={(value) => {
+              setHaptics(value);
+              SecureStore.setItemAsync('junto.haptics', value ? 'on' : 'off');
+            }}
+          />
+        </View>
       </View>
 
       <Text style={[styles.sectionTitle, { color: theme.secondary }]}>SERVER</Text>
