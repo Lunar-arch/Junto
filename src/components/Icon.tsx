@@ -37,6 +37,7 @@ const symbolMap: Record<string, string> = {
   'arrow.clockwise': 'refresh',
   'bolt.horizontal': 'flash-outline',
   'questionmark.circle': 'help-circle-outline',
+  'speaker.wave.2': 'volume-high',
 };
 
 const ioniconsMap: Record<string, string> = {
@@ -65,6 +66,7 @@ const ioniconsMap: Record<string, string> = {
   'arrow.clockwise': 'refresh',
   'bolt.horizontal': 'flash-outline',
   'questionmark.circle': 'help-circle-outline',
+  'speaker.wave.2': 'volume-high',
 };
 
 export function Icon({ name, size = 21, color, weight = 'semibold' }: Props) {

@@ -1,5 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioRecorder,
+} from 'expo-audio';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
@@ -33,6 +40,7 @@ import {
 import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
 import type { HostConfig } from '@/networking/host';
+import { synthesizeSpeech, transcribeAudio } from '@/networking/audio';
 import { getSessionMessages } from '@/networking/rest';
 import { loadHost } from '@/storage/secure';
 import { useTheme } from '@/theme/tokens';
@@ -120,6 +128,11 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const player = useAudioPlayer();
+  const [speaking, setSpeaking] = useState(false);
   const slashQuery = draft.startsWith('/') && !draft.includes(' ') ? draft.slice(1).toLowerCase() : null;
   const slashMatches = slashQuery === null
     ? []
@@ -298,10 +311,20 @@ export default function ChatScreen() {
     (message: TranscriptMessage) => {
       if (Platform.OS !== 'ios') return;
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['Cancel', 'Copy', 'Regenerate'], cancelButtonIndex: 0 },
-        (index) => {
+        { options: ['Cancel', 'Copy', 'Listen', 'Regenerate'], cancelButtonIndex: 0 },
+        async (index) => {
           if (index === 1) Clipboard.setStringAsync(message.text);
-          if (index === 2) {
+          if (index === 2 && host) {
+            try {
+              const uri = await synthesizeSpeech(host, message.text);
+              player.replace({ uri });
+              player.play();
+              setSpeaking(true);
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : 'Could not read this message');
+            }
+          }
+          if (index === 3) {
             const position = messages.findIndex((item) => item.id === message.id);
             const prior = messages.slice(0, position).reverse().find((item) => item.role === 'user');
             if (prior) submitText(prior.text);
@@ -309,8 +332,39 @@ export default function ChatScreen() {
         }
       );
     },
-    [messages, submitText]
+    [host, messages, player, submitText]
   );
+
+  const toggleDictation = useCallback(async () => {
+    if (!host) return;
+    if (recording) {
+      setRecording(false);
+      try {
+        await recorder.stop();
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+        const uri = recorder.uri;
+        if (!uri) throw new Error('No recording found');
+        setTranscribing(true);
+        const text = await transcribeAudio(host, uri);
+        setDraft((current) => (current ? `${current} ${text}` : text));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Transcription failed');
+      } finally {
+        setTranscribing(false);
+      }
+      return;
+    }
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) throw new Error('Microphone permission denied');
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecording(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start recording');
+    }
+  }, [host, recorder, recording]);
 
   const retry = useCallback(
     async (message: TranscriptMessage) => {
@@ -446,6 +500,19 @@ export default function ChatScreen() {
           />
         </View>
 
+        {speaking ? (
+          <Pressable
+            onPress={() => {
+              player.pause();
+              setSpeaking(false);
+            }}
+            style={[styles.speakingPill, { backgroundColor: theme.surface }]}
+          >
+            <Icon name="speaker.wave.2" size={14} color={theme.accent} />
+            <Text style={[styles.speakingLabel, { color: theme.text }]}>Speaking · tap to stop</Text>
+          </Pressable>
+        ) : null}
+
         {showScrollButton ? (
           <Pressable
             onPress={() => listRef.current?.scrollToEnd({ animated: true })}
@@ -512,9 +579,19 @@ export default function ChatScreen() {
             <Text style={[styles.modelLabel, { color: theme.secondary }]}>Hermes 4</Text>
             <Icon name="chevron.down" size={9} color={theme.secondary} />
           </Pressable>
-          <Pressable style={styles.composerIcon} accessibilityLabel="Dictate">
-            <Icon name="mic.fill" size={18} color={theme.text} />
-            <Icon name="chevron.right" size={9} color={theme.secondary} />
+          <Pressable
+            style={styles.composerIcon}
+            accessibilityLabel={recording ? 'Stop dictation' : 'Dictate'}
+            onPress={toggleDictation}
+            disabled={transcribing}
+          >
+            {transcribing ? (
+              <ActivityIndicator size="small" color={theme.secondary} />
+            ) : recording ? (
+              <View style={styles.recordingDot} />
+            ) : (
+              <Icon name="mic.fill" size={18} color={theme.text} />
+            )}
           </Pressable>
           <Pressable
             onPress={send}
@@ -575,6 +652,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   controlLabel: { fontSize: 15 },
+  speakingPill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    bottom: 118,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 18,
+  },
+  speakingLabel: { fontSize: 13, fontWeight: '500' },
   scrollButton: {
     position: 'absolute',
     right: 18,
@@ -607,6 +696,7 @@ const styles = StyleSheet.create({
   composerInput: { flex: 1, fontSize: 17, maxHeight: 120, paddingTop: 5, paddingBottom: 5 },
   modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   modelLabel: { fontSize: 13, fontWeight: '500' },
+  recordingDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#FF453A' },
   composerIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, width: 36, height: 32 },
   sendButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });
