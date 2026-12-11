@@ -208,8 +208,28 @@ export default function ChatScreen() {
       if (!value || !gateway || !id) return;
       try {
         await gateway.connect();
+        let sessionID = id;
+        if (sessionID === 'new') {
+          const created = (await gateway.call('session.create', {
+            profile: host?.profile ?? 'default',
+            source: 'junto',
+            follow_profile_config: true,
+          })) as Record<string, unknown> | null;
+          const session = (created?.session ?? created) as Record<string, unknown> | undefined;
+          const resolved =
+            (typeof session?.session_id === 'string' && session.session_id) ||
+            (typeof session?.id === 'string' && session.id) ||
+            (typeof created?.session_id === 'string' && created.session_id) ||
+            '';
+          if (!resolved) throw new Error('Could not start a new session');
+          sessionID = resolved;
+          router.replace({
+            pathname: '/chat/[id]',
+            params: { id: resolved, title: String(session?.title ?? 'New chat') },
+          });
+        }
         await gateway.call('prompt.submit', {
-          session_id: id,
+          session_id: sessionID,
           profile: host?.profile ?? null,
           text: value,
         });
@@ -217,7 +237,7 @@ export default function ChatScreen() {
         setError(cause instanceof Error ? cause.message : 'Send failed');
       }
     },
-    [gateway, host?.profile, id]
+    [gateway, host?.profile, id, router]
   );
 
   const send = useCallback(async () => {
