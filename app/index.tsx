@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   segment: {
-    paddingHorizontal: 14,
+    width: 88,
     height: 44,
     borderRadius: 22,
     alignItems: 'center',

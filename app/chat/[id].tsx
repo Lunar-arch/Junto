@@ -147,6 +147,7 @@ export default function ChatScreen() {
   const [model, setModel] = useState('Hermes 4');
   const [workspace, setWorkspace] = useState('junto');
   const [profile, setProfile] = useState('default');
+  const [branch, setBranch] = useState('main');
   const [uploading, setUploading] = useState(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const player = useAudioPlayer();
@@ -667,47 +668,45 @@ export default function ChatScreen() {
 
         {composerExpanded ? null : (
         <View style={styles.controls}>
-          <Pressable
+          <NativeMenuButton
             style={styles.controlChip}
-            accessibilityLabel="Choose workspace path"
-            onPress={() => {
-              if (Platform.OS !== 'ios') return;
-              const options = ['Cancel', 'junto', 'hermes', 'archimedes', 'sprout'];
-              ActionSheetIOS.showActionSheetWithOptions(
-                { options, cancelButtonIndex: 0 },
-                (index) => {
-                  if (index > 0) setWorkspace(options[index]);
-                }
-              );
-            }}
+            actions={['junto', 'hermes', 'archimedes', 'sprout'].map((option) => ({
+              id: option,
+              title: option,
+              state: option === workspace ? 'on' : 'off',
+            }))}
+            onAction={(action) => setWorkspace(action)}
           >
             <Icon name="folder" size={15} color={theme.secondary} />
             <Text style={[styles.controlLabel, { color: theme.secondary }]}>{workspace}</Text>
             <Icon name="chevron.down" size={10} color={theme.secondary} />
-          </Pressable>
-          <Pressable style={styles.controlChip} accessibilityLabel="Choose git branch">
-            <Icon name="arrow.triangle.branch" size={15} color={theme.secondary} />
-            <Text style={[styles.controlLabel, { color: theme.secondary }]}>main</Text>
-            <Icon name="chevron.down" size={10} color={theme.secondary} />
-          </Pressable>
-          <Pressable
+          </NativeMenuButton>
+          <NativeMenuButton
             style={styles.controlChip}
-            accessibilityLabel="Choose profile"
-            onPress={() => {
-              if (Platform.OS !== 'ios') return;
-              const options = ['Cancel', 'default', 'archimedes', 'junto', 'hermes'];
-              ActionSheetIOS.showActionSheetWithOptions(
-                { options, cancelButtonIndex: 0 },
-                (index) => {
-                  if (index > 0) setProfile(options[index]);
-                }
-              );
-            }}
+            actions={['main', 'custom/transcript-parts', 'feat/native-voice'].map((option) => ({
+              id: option,
+              title: option,
+              state: option === branch ? 'on' : 'off',
+            }))}
+            onAction={(action) => setBranch(action)}
+          >
+            <Icon name="arrow.triangle.branch" size={15} color={theme.secondary} />
+            <Text style={[styles.controlLabel, { color: theme.secondary }]}>{branch}</Text>
+            <Icon name="chevron.down" size={10} color={theme.secondary} />
+          </NativeMenuButton>
+          <NativeMenuButton
+            style={styles.controlChip}
+            actions={['default', 'archimedes', 'junto', 'hermes'].map((option) => ({
+              id: option,
+              title: option,
+              state: option === profile ? 'on' : 'off',
+            }))}
+            onAction={(action) => setProfile(action)}
           >
             <Icon name="person.crop.circle" size={15} color={theme.secondary} />
             <Text style={[styles.controlLabel, { color: theme.secondary }]}>{profile}</Text>
             <Icon name="chevron.down" size={10} color={theme.secondary} />
-          </Pressable>
+          </NativeMenuButton>
         </View>
         )}
 
@@ -782,7 +781,7 @@ export default function ChatScreen() {
                   }}
                 >
                   <View style={[styles.collapsedToolCircle, { backgroundColor: theme.fill }]}>
-                    <Icon name="plus" size={17} color={theme.text} />
+                    <Icon name="plus" size={20} color={theme.text} />
                   </View>
                 </MenuView>
               )}
@@ -803,7 +802,7 @@ export default function ChatScreen() {
               />
 
               {composerExpanded ? null : (
-                <>
+                <View style={styles.trailingControls}>
                   <NativeMenuButton
                     style={styles.modelChipWrap}
                     actions={modelActions}
@@ -852,12 +851,12 @@ export default function ChatScreen() {
                     accessibilityLabel={busy ? 'Stop' : 'Send'}
                   >
                     {busy ? (
-                      <Icon name="stop.fill" size={12} color={theme.onAccent} weight="bold" />
+                      <Icon name="stop.fill" size={14} color={theme.onAccent} weight="bold" />
                     ) : (
-                      <Icon name="arrow.up" size={15} color={theme.onAccent} weight="bold" />
+                      <Icon name="arrow.up" size={18} color={theme.onAccent} weight="bold" />
                     )}
                   </Pressable>
-                </>
+                </View>
               )}
             </View>
           </View>
@@ -1020,20 +1019,21 @@ const styles = StyleSheet.create({
   slashName: { fontSize: 15, fontWeight: '600', width: 92 },
   slashDescription: { fontSize: 13, flex: 1 },
   composerArea: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10, gap: 8 },
-  collapsedComposer: { width: '100%', borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, paddingVertical: 6 },
-  composerRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
-  collapsedToolCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  collapsedSend: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  collapsedComposer: { width: '100%', borderRadius: 30, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 5, paddingVertical: 5 },
+  composerRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  collapsedToolCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  collapsedSend: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   inputShell: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 9, minHeight: 44, justifyContent: 'center' },
   composerInput: { flex: 1, fontSize: 17, lineHeight: 22 },
   composerInputCollapsed: { paddingVertical: 0 },
   composerInputExpanded: { maxHeight: 132, minHeight: 38, paddingTop: 8, paddingBottom: 8, textAlignVertical: 'center' },
   composerToolbar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 2 },
   toolCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  toolButton: { width: 36, flexGrow: 0, height: 34, alignItems: 'center', justifyContent: 'center' },
-  modelChipWrap: { width: 46, height: 34, justifyContent: 'center', flexGrow: 0 },
-  toolButtonWrap: { width: 36, height: 34, justifyContent: 'center', flexGrow: 0 },
-  modelChip: { width: 46, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 34 },
+  toolButton: { width: 44, flexGrow: 0, height: 44, alignItems: 'center', justifyContent: 'center' },
+  trailingControls: { flexDirection: 'row', alignItems: 'center', gap: 6, flexGrow: 0 },
+  modelChipWrap: { width: 46, height: 44, justifyContent: 'center', flexGrow: 0 },
+  toolButtonWrap: { width: 44, height: 44, justifyContent: 'center', flexGrow: 0 },
+  modelChip: { width: 46, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 44 },
   modelLabel: { fontSize: 13, fontWeight: '500' },
   attachmentStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   attachmentThumb: { width: 54, height: 54, borderRadius: 12, overflow: 'hidden' },
