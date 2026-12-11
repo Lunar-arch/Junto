@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import { ActionSheetIOS, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { loadHost } from '@/storage/secure';
+import { loadHost, saveHost } from '@/storage/secure';
 import { accentOptions, useTheme, useThemeControls, type Appearance } from '@/theme/tokens';
 import type { HostConfig } from '@/networking/host';
 
@@ -139,12 +139,22 @@ export default function SettingsScreen() {
             {host?.baseURL ?? 'Not connected'}
           </Text>
         </View>
-        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}>
+        <Pressable
+          style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}
+          onPress={() =>
+            choose('Active profile', ['default', 'archimedes', 'junto', 'hermes'], host?.profile ?? 'default', async (value) => {
+              if (!host) return;
+              const next = { ...host, profile: value };
+              setHost(next);
+              await saveHost(next);
+            })
+          }
+        >
           <Text style={[styles.rowLabel, { color: theme.text }]}>Profile</Text>
           <Text style={[styles.rowValue, { color: theme.secondary }]} numberOfLines={1}>
             {host?.profile ?? 'default'}
           </Text>
-        </View>
+        </Pressable>
         <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}>
           <Text style={[styles.rowLabel, { color: theme.text }]}>Auth</Text>
           <Text style={[styles.rowValue, { color: theme.secondary }]}>

@@ -91,8 +91,13 @@ export default function SessionsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (host) refresh(host);
-    }, [host, refresh])
+      loadHost().then((current) => {
+        if (current) {
+          setHost(current);
+          refresh(current);
+        }
+      });
+    }, [refresh])
   );
 
   const pullToRefresh = useCallback(async () => {
