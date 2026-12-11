@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -146,49 +147,6 @@ export default function SessionsScreen() {
     );
   }, []);
 
-  const openMenu = useCallback((event: GestureResponderEvent, items: MenuItem[]) => {
-    const { pageX, pageY } = event.nativeEvent;
-    setMenu({ anchor: { x: pageX, y: pageY, width: 0, height: 0 }, items });
-  }, []);
-
-  const presentSessionMenu = useCallback(
-    (event: GestureResponderEvent, row: SessionRow) => {
-      const sessionID = sessionIdentifier(row);
-      if (!sessionID) return;
-      const pinned = row.pinned === true;
-      const unread = row.unread === true;
-      openMenu(event, [
-        {
-          label: pinned ? 'Unpin' : 'Pin',
-          icon: 'pin.fill',
-          onPress: () => mutateSession(sessionID, { pinned: !pinned }),
-        },
-        {
-          label: unread ? 'Mark as read' : 'Mark as unread',
-          icon: 'envelope',
-          onPress: () => mutateSession(sessionID, { unread: !unread }),
-        },
-        {
-          label: 'Rename',
-          icon: 'pencil',
-          onPress: () =>
-            Alert.prompt('Rename session', undefined, (text) => {
-              const title = text.trim();
-              if (title) mutateSession(sessionID, { title });
-            }),
-        },
-        {
-          label: 'Delete',
-          icon: 'trash',
-          destructive: true,
-          onPress: () =>
-            setSessions((current) => current.filter((item) => sessionIdentifier(item) !== sessionID)),
-        },
-      ]);
-    },
-    [mutateSession, openMenu]
-  );
-
   const projects = useMemo(() => {
     const names = sessions
       .map((row) =>
@@ -231,7 +189,40 @@ export default function SessionsScreen() {
       <Pressable
         key={id}
         onPress={() => openSession(row)}
-        onLongPress={(event) => presentSessionMenu(event, row)}
+        onLongPress={(event) => {
+          const { pageX, pageY } = event.nativeEvent;
+          setMenu({
+            anchor: { x: pageX, y: pageY, width: 0, height: 0 },
+            items: [
+              {
+                label: row.pinned === true ? 'Unpin' : 'Pin',
+                icon: 'pin.fill',
+                onPress: () => mutateSession(id, { pinned: row.pinned !== true }),
+              },
+              {
+                label: row.unread === true ? 'Mark as read' : 'Mark as unread',
+                icon: 'envelope',
+                onPress: () => mutateSession(id, { unread: row.unread !== true }),
+              },
+              {
+                label: 'Rename',
+                icon: 'pencil',
+                onPress: () =>
+                  Alert.prompt('Rename session', undefined, (text) => {
+                    const title = text.trim();
+                    if (title) mutateSession(id, { title });
+                  }),
+              },
+              {
+                label: 'Delete',
+                icon: 'trash',
+                destructive: true,
+                onPress: () =>
+                  setSessions((current) => current.filter((item) => sessionIdentifier(item) !== id)),
+              },
+            ],
+          });
+        }}
         delayLongPress={280}
         accessibilityRole="button"
         accessibilityLabel={title}
@@ -473,12 +464,7 @@ export default function SessionsScreen() {
         </Pressable>
       </View>
 
-      <ContextMenu
-        visible={menu !== null}
-        anchor={menu?.anchor ?? null}
-        items={menu?.items ?? []}
-        onClose={() => setMenu(null)}
-      />
+
     </SafeAreaView>
   );
 }
@@ -540,9 +526,12 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 4,
   },
+  sessionMenu: {},
   sessionRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
     paddingHorizontal: 24,
     paddingVertical: 8,
     minHeight: 44,
@@ -577,24 +566,26 @@ const styles = StyleSheet.create({
     elevation: 10,
     left: 16,
     right: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
   },
   segmentedGlass: {
+    width: 208,
     height: 60,
     borderRadius: 30,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     justifyContent: 'center',
   },
-  composeButton: { position: 'absolute', right: 0 },
+  composeButton: {},
   composeGlass: {
     height: 56,
     borderRadius: 28,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
   },
   chatButtonLabel: { fontSize: 16, fontWeight: '600' },
   circleButton: { width: 56, height: 56, borderRadius: 28 },
@@ -607,7 +598,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   segment: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     height: 44,
     borderRadius: 22,
     alignItems: 'center',

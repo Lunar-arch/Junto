@@ -22,6 +22,7 @@ import {
   Text,
   TextInput,
   Platform,
+  useWindowDimensions,
   View,
   type GestureResponderEvent,
 } from 'react-native';
@@ -31,7 +32,9 @@ import { DotShader } from '@/components/DotShader';
 import { FadeInImage } from '@/components/FadeInImage';
 import { Icon } from '@/components/Icon';
 import { ChatTranscriptSkeleton } from '@/components/Skeleton';
-import { ContextMenu, type MenuAnchor, type MenuItem } from '@/components/ContextMenu';
+import { MenuView } from '@expo/ui/community/menu';
+import type { MenuAction } from '@expo/ui/community/menu';
+import { NativeMenuOverlay } from '@/components/NativeMenuOverlay';
 import { Markdown } from '@/components/Markdown';
 import {
   ApprovalCard,
@@ -140,7 +143,6 @@ export default function ChatScreen() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [attachments, setAttachments] = useState<{ uri: string; name: string }[]>([]);
-  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null);
   const [model, setModel] = useState('Hermes 4');
   const [workspace, setWorkspace] = useState('junto');
   const [profile, setProfile] = useState('default');
@@ -396,36 +398,46 @@ export default function ChatScreen() {
     }
   }, [attachments, draft, host, submitText]);
 
-  const openMenu = useCallback((event: GestureResponderEvent, items: MenuItem[]) => {
-    const { pageX, pageY } = event.nativeEvent;
-    setMenu({ anchor: { x: pageX, y: pageY, width: 0, height: 0 }, items });
-  }, []);
+  const modelActions: MenuAction[] = ['Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'].map((option) => ({
+    id: option,
+    title: option,
+    state: option === model ? 'on' : 'off',
+  }));
 
-  const presentAssistantMenu = useCallback(
-    (event: GestureResponderEvent, message: TranscriptMessage) => {
-      const listen = async () => {
-        if (!host) return;
-        try {
-          const uri = await synthesizeSpeech(host, message.text);
-          player.replace({ uri });
-          player.play();
-          setSpeaking(true);
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : 'Could not read this message');
-        }
-      };
-      const regenerate = () => {
+  const voiceActions: MenuAction[] = [
+    { id: 'note', title: 'Record voice note', image: 'mic.fill' },
+    { id: 'transcribe', title: 'Transcribe', image: 'microphone' },
+    { id: 'mode', title: 'Voice mode', image: 'waveform' },
+  ];
+
+  const assistantActions = useCallback(
+    (message: TranscriptMessage): MenuAction[] => [
+      { id: 'copy', title: 'Copy', image: 'doc.on.doc' },
+      { id: 'listen', title: 'Listen', image: 'speaker.wave.2' },
+      { id: 'regenerate', title: 'Regenerate', image: 'arrow.clockwise' },
+    ],
+    []
+  );
+
+  const onAssistantAction = useCallback(
+    (message: TranscriptMessage, id: string) => {
+      if (id === 'copy') Clipboard.setStringAsync(message.text);
+      if (id === 'listen' && host) {
+        synthesizeSpeech(host, message.text)
+          .then((uri) => {
+            player.replace({ uri });
+            player.play();
+            setSpeaking(true);
+          })
+          .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not read this message'));
+      }
+      if (id === 'regenerate') {
         const position = messages.findIndex((item) => item.id === message.id);
         const prior = messages.slice(0, position).reverse().find((item) => item.role === 'user');
         if (prior) submitText(prior.text);
-      };
-      openMenu(event, [
-        { label: 'Copy', icon: 'doc.on.doc', onPress: () => Clipboard.setStringAsync(message.text) },
-        { label: 'Listen', icon: 'speaker.wave.2', onPress: listen },
-        { label: 'Regenerate', icon: 'arrow.clockwise', onPress: regenerate },
-      ]);
+      }
     },
-    [host, messages, openMenu, player, submitText]
+    [host, messages, player, submitText]
   );
 
   const toggleDictation = useCallback(async () => {
@@ -459,6 +471,14 @@ export default function ChatScreen() {
     }
   }, [host, recorder, recording]);
 
+  const onVoiceAction = useCallback(
+    (action: string) => {
+      if (action === 'transcribe') toggleDictation().catch(() => {});
+      if (action === 'mode') router.push({ pathname: '/voice', params: { id, title: title ?? '' } });
+    },
+    [id, router, title, toggleDictation]
+  );
+
   const retry = useCallback(
     async (message: TranscriptMessage) => {
       setRetryingId(message.id);
@@ -474,6 +494,8 @@ export default function ChatScreen() {
     return () => clearTimeout(timer);
   }, [messages.length, liveTurn?.text.length]);
 
+  const { width: windowWidth } = useWindowDimensions();
+  const bubbleWidth = Math.min(windowWidth * 0.82, 340);
   const composerExpanded = composerFocused || draft.length > 0 || attachments.length > 0 || recording || transcribing;
 
   const skeletonColor =
@@ -515,17 +537,20 @@ export default function ChatScreen() {
                 const isRetrying = retryingId === item.id;
                 return (
                   <View style={styles.userRow}>
-                    <Pressable
-                      style={[styles.userBubble, { backgroundColor: theme.userBubble }]}
-                      onLongPress={(event) =>
-                        openMenu(event, [
-                          { label: 'Copy', icon: 'doc.on.doc', onPress: () => Clipboard.setStringAsync(item.text) },
-                          { label: 'Retry', icon: 'arrow.clockwise', onPress: () => retry(item) },
-                          { label: 'Edit in composer', icon: 'pencil', onPress: () => setDraft(item.text) },
-                        ])
-                      }
-                      delayLongPress={280}
+                    <NativeMenuOverlay
+                      style={{ maxWidth: bubbleWidth, alignSelf: 'flex-end' }}
+                      actions={[
+                        { id: 'copy', title: 'Copy', image: 'doc.on.doc' },
+                        { id: 'retry', title: 'Retry', image: 'arrow.clockwise' },
+                        { id: 'edit', title: 'Edit in composer', image: 'pencil' },
+                      ]}
+                      onAction={(action) => {
+                        if (action === 'copy') Clipboard.setStringAsync(item.text);
+                        if (action === 'retry') retry(item);
+                        if (action === 'edit') setDraft(item.text);
+                      }}
                     >
+                    <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
                       {item.text ? (
                         <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
                       ) : null}
@@ -536,7 +561,8 @@ export default function ChatScreen() {
                           ))}
                         </View>
                       ) : null}
-                    </Pressable>
+                    </View>
+                    </NativeMenuOverlay>
                     <Pressable
                       onPress={() => retry(item)}
                       disabled={isRetrying}
@@ -558,7 +584,12 @@ export default function ChatScreen() {
               const body = match ? item.text.replace(match[0], '').trim() : item.text;
 
               return (
-                <Pressable style={styles.agentTurn} onLongPress={(event) => presentAssistantMenu(event, item)} delayLongPress={280}>
+                <NativeMenuOverlay
+                  style={{ width: windowWidth - 32 }}
+                  actions={assistantActions(item)}
+                  onAction={(action) => onAssistantAction(item, action)}
+                >
+                <View style={styles.agentTurn}>
                   {item.reasoning ? <ReasoningRow text={item.reasoning} theme={theme} /> : null}
                   {item.tools && item.tools.length > 0 ? (
                     <ToolCallsGroup tools={item.tools} theme={theme} />
@@ -579,7 +610,8 @@ export default function ChatScreen() {
                   {item.clarification ? (
                     <ClarificationCard clarification={item.clarification} theme={theme} />
                   ) : null}
-                </Pressable>
+                </View>
+                </NativeMenuOverlay>
               );
             }}
           />
@@ -735,18 +767,21 @@ export default function ChatScreen() {
           <View style={[composerExpanded ? styles.inputShell : styles.collapsedComposer, { backgroundColor: theme.surface, borderColor: theme.separator }]}>
             <View style={styles.composerRow}>
               {composerExpanded ? null : (
-                <Pressable
-                  style={[styles.collapsedToolCircle, { backgroundColor: theme.fill }]}
-                  accessibilityLabel="Add"
-                  onPress={(event) =>
-                    openMenu(event, [
-                      { label: 'Photo Library', icon: 'photo', onPress: pickImages },
-                      { label: 'Camera', icon: 'camera', onPress: pickFromCamera },
-                    ])
-                  }
+                <MenuView
+                  style={styles.collapsedToolCircle}
+                  actions={[
+                    { id: 'library', title: 'Photo Library', image: 'photo' },
+                    { id: 'camera', title: 'Camera', image: 'camera' },
+                  ]}
+                  onPressAction={({ nativeEvent }) => {
+                    if (nativeEvent.event === 'library') pickImages();
+                    if (nativeEvent.event === 'camera') pickFromCamera();
+                  }}
                 >
-                  <Icon name="plus" size={17} color={theme.text} />
-                </Pressable>
+                  <View style={[styles.collapsedToolCircle, { backgroundColor: theme.fill }]}>
+                    <Icon name="plus" size={17} color={theme.text} />
+                  </View>
+                </MenuView>
               )}
 
               <TextInput
@@ -762,50 +797,30 @@ export default function ChatScreen() {
 
               {composerExpanded ? null : (
                 <>
-                  <Pressable
+                  <MenuView
                     style={styles.modelChip}
-                    accessibilityLabel="Model settings"
-                    onPress={(event) =>
-                      openMenu(
-                        event,
-                        ['Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'].map((option) => ({
-                          label: option,
-                          icon: option === model ? 'checkmark' : undefined,
-                          onPress: () => setModel(option),
-                        }))
-                      )
-                    }
+                    actions={modelActions}
+                    onPressAction={({ nativeEvent }) => setModel(nativeEvent.event)}
                   >
-                    <Icon name="cpu" size={16} color={theme.secondary} />
-                    <Icon name="chevron.down" size={9} color={theme.secondary} />
-                  </Pressable>
+                    <View style={styles.modelChip}>
+                      <Icon name="cpu" size={16} color={theme.secondary} />
+                      <Icon name="chevron.down" size={9} color={theme.secondary} />
+                    </View>
+                  </MenuView>
 
-                  <Pressable
+                  <MenuView
                     style={styles.toolButton}
-                    accessibilityLabel="Voice controls"
-                    onPress={(event) =>
-                      openMenu(event, [
-                        { label: 'Record voice note', icon: 'mic.fill', onPress: () => {} },
-                        {
-                          label: 'Transcribe',
-                          icon: 'text.microphone',
-                          onPress: () =>
-                            toggleDictation().catch(() => {}),
-                        },
-                        {
-                          label: 'Voice mode',
-                          icon: 'waveform',
-                          onPress: () => router.push({ pathname: '/voice', params: { id, title: title ?? '' } }),
-                        },
-                      ])
-                    }
+                    actions={voiceActions}
+                    onPressAction={({ nativeEvent }) => onVoiceAction(nativeEvent.event)}
                   >
-                    {recording ? (
-                      <View style={styles.recordingDot} />
-                    ) : (
-                      <Icon name="mic.fill" size={17} color={theme.text} />
-                    )}
-                  </Pressable>
+                    <View style={styles.toolButton}>
+                      {recording ? (
+                        <View style={styles.recordingDot} />
+                      ) : (
+                        <Icon name="mic.fill" size={17} color={theme.text} />
+                      )}
+                    </View>
+                  </MenuView>
 
                   <Pressable
                     onPress={async () => {
@@ -842,66 +857,50 @@ export default function ChatScreen() {
 
           {composerExpanded ? (
             <View style={styles.composerToolbar}>
-              <Pressable
-                style={[styles.toolCircle, { backgroundColor: theme.fill }]}
-                accessibilityLabel="Add"
-                onPress={(event) =>
-                  openMenu(event, [
-                    { label: 'Photo Library', icon: 'photo', onPress: pickImages },
-                    { label: 'Camera', icon: 'camera', onPress: pickFromCamera },
-                  ])
-                }
+              <MenuView
+                style={styles.toolCircle}
+                actions={[
+                  { id: 'library', title: 'Photo Library', image: 'photo' },
+                  { id: 'camera', title: 'Camera', image: 'camera' },
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  if (nativeEvent.event === 'library') pickImages();
+                  if (nativeEvent.event === 'camera') pickFromCamera();
+                }}
               >
-                <Icon name="plus" size={18} color={theme.text} />
-              </Pressable>
+                <View style={[styles.toolCircle, { backgroundColor: theme.fill }]}>
+                  <Icon name="plus" size={18} color={theme.text} />
+                </View>
+              </MenuView>
 
-              <Pressable
+              <MenuView
                 style={styles.modelChip}
-                accessibilityLabel="Model settings"
-                onPress={(event) =>
-                  openMenu(
-                    event,
-                    ['Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'].map((option) => ({
-                      label: option,
-                      icon: option === model ? 'checkmark' : undefined,
-                      onPress: () => setModel(option),
-                    }))
-                  )
-                }
+                actions={modelActions}
+                onPressAction={({ nativeEvent }) => setModel(nativeEvent.event)}
               >
-                <Text style={[styles.modelLabel, { color: theme.secondary }]}>{model}</Text>
-                <Icon name="chevron.down" size={9} color={theme.secondary} />
-              </Pressable>
+                <View style={styles.modelChip}>
+                  <Text style={[styles.modelLabel, { color: theme.secondary }]}>{model}</Text>
+                  <Icon name="chevron.down" size={9} color={theme.secondary} />
+                </View>
+              </MenuView>
 
               <View style={{ flex: 1 }} />
 
-              <Pressable
+              <MenuView
                 style={styles.toolButton}
-                accessibilityLabel="Voice controls"
-                onPress={(event) =>
-                  openMenu(event, [
-                    { label: 'Record voice note', icon: 'mic.fill', onPress: () => {} },
-                    {
-                      label: 'Transcribe',
-                      icon: 'text.microphone',
-                      onPress: () => toggleDictation().catch(() => {}),
-                    },
-                    {
-                      label: 'Voice mode',
-                      icon: 'waveform',
-                      onPress: () => router.push({ pathname: '/voice', params: { id, title: title ?? '' } }),
-                    },
-                  ])
-                }
+                actions={voiceActions}
+                onPressAction={({ nativeEvent }) => onVoiceAction(nativeEvent.event)}
               >
-                {recording ? (
-                  <View style={styles.recordingDot} />
-                ) : transcribing ? (
-                  <ActivityIndicator size="small" color={theme.secondary} />
-                ) : (
-                  <Icon name="mic.fill" size={18} color={theme.text} />
-                )}
-              </Pressable>
+                <View style={styles.toolButton}>
+                  {recording ? (
+                    <View style={styles.recordingDot} />
+                  ) : transcribing ? (
+                    <ActivityIndicator size="small" color={theme.secondary} />
+                  ) : (
+                    <Icon name="mic.fill" size={18} color={theme.text} />
+                  )}
+                </View>
+              </MenuView>
 
               <Pressable
                 onPress={async () => {
@@ -934,12 +933,7 @@ export default function ChatScreen() {
             </View>
           ) : null}
         </View>
-        <ContextMenu
-          visible={menu !== null}
-          anchor={menu?.anchor ?? null}
-          items={menu?.items ?? []}
-          onClose={() => setMenu(null)}
-        />
+
         </KeyboardAvoidingView>
       </SafeAreaView>
     </>
@@ -951,6 +945,8 @@ const styles = StyleSheet.create({
   error: { color: '#FF453A', paddingHorizontal: 4, paddingBottom: 6 },
   list: { paddingHorizontal: 16, paddingTop: 74, paddingBottom: 18, gap: 14 },
   userRow: { alignItems: 'flex-end', gap: 4 },
+  userMenu: { maxWidth: '82%' },
+  agentMenu: { width: '100%' },
   userBubble: {
     maxWidth: '82%',
     borderRadius: 20,
@@ -1016,7 +1012,7 @@ const styles = StyleSheet.create({
   slashRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8 },
   slashName: { fontSize: 15, fontWeight: '600', width: 92 },
   slashDescription: { fontSize: 13, flex: 1 },
-  composerArea: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 2, gap: 8 },
+  composerArea: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10, gap: 8 },
   collapsedComposer: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, paddingVertical: 6 },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   collapsedToolCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
