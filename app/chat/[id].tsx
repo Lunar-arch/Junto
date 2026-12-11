@@ -656,7 +656,11 @@ export default function ChatScreen() {
             tint={theme.accent}
             background={theme.canvas}
             interactive
-            onTap={() => router.push({ pathname: '/voice', params: { id, title: title ?? '' } })}
+          />
+          <Pressable
+            style={[StyleSheet.absoluteFill, { zIndex: 5 }]}
+            accessibilityLabel="Voice mode"
+            onPress={() => router.push({ pathname: '/voice', params: { id, title: title ?? '' } })}
           />
         </View>
 

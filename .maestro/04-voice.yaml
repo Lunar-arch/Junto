@@ -2,9 +2,13 @@ appId: com.nathanbarcroft.junto
 ---
 - launchApp:
     clearState: false
-- openLink: junto://voice
-- tapOn:
-    text: "Open"
-    optional: true
+- extendedWaitUntil:
+    visible: "Long thread"
+    timeout: 60000
+- tapOn: "Long thread"
+- extendedWaitUntil:
+    visible: "Voice mode"
+    timeout: 20000
+- tapOn: "Voice mode"
 - waitForAnimationToEnd
 - takeScreenshot: screenshots/voice
