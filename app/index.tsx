@@ -450,21 +450,25 @@ export default function SessionsScreen() {
             </Pressable>
           </View>
         </GlassSurface>
-
-        <Pressable
-          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
-          accessibilityRole="button"
-          accessibilityLabel="New chat"
-          style={styles.composeButton}
-        >
-          <GlassSurface style={styles.composeGlass}>
-            <Icon name="square.and.pencil" size={19} color={theme.text} />
-            <Text style={[styles.chatButtonLabel, { color: theme.text }]}>Chat</Text>
-          </GlassSurface>
-        </Pressable>
+        <View style={styles.barIconSlot}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            accessibilityRole="button"
+            accessibilityLabel="New chat"
+          >
+            <GlassSurface style={styles.composeGlass}>
+              <Icon name="square.and.pencil" size={21} color={theme.text} />
+            </GlassSurface>
+          </Pressable>
+        </View>
       </View>
 
-
+      <ContextMenu
+        visible={menu !== null}
+        anchor={menu?.anchor ?? null}
+        items={menu?.items ?? []}
+        onClose={() => setMenu(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -568,26 +572,20 @@ const styles = StyleSheet.create({
     right: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   segmentedGlass: {
+    position: 'absolute',
+    left: '50%',
+    marginLeft: -104,
     width: 208,
     height: 60,
     borderRadius: 30,
     paddingHorizontal: 6,
     justifyContent: 'center',
   },
-  composeButton: {},
-  composeGlass: {
-    height: 56,
-    borderRadius: 28,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  chatButtonLabel: { fontSize: 16, fontWeight: '600' },
+  barIconSlot: { alignItems: 'flex-end' },
+  composeGlass: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   circleButton: { width: 56, height: 56, borderRadius: 28 },
   circleInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   barButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },

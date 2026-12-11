@@ -537,20 +537,21 @@ export default function ChatScreen() {
                 const isRetrying = retryingId === item.id;
                 return (
                   <View style={styles.userRow}>
-                    <NativeMenuOverlay
-                      style={{ maxWidth: bubbleWidth, alignSelf: 'flex-end' }}
+                    <MenuView
+                      style={{ width: bubbleWidth, alignSelf: 'flex-end' }}
+                      shouldOpenOnLongPress
                       actions={[
                         { id: 'copy', title: 'Copy', image: 'doc.on.doc' },
                         { id: 'retry', title: 'Retry', image: 'arrow.clockwise' },
                         { id: 'edit', title: 'Edit in composer', image: 'pencil' },
                       ]}
-                      onAction={(action) => {
-                        if (action === 'copy') Clipboard.setStringAsync(item.text);
-                        if (action === 'retry') retry(item);
-                        if (action === 'edit') setDraft(item.text);
+                      onPressAction={({ nativeEvent }) => {
+                        if (nativeEvent.event === 'copy') Clipboard.setStringAsync(item.text);
+                        if (nativeEvent.event === 'retry') retry(item);
+                        if (nativeEvent.event === 'edit') setDraft(item.text);
                       }}
                     >
-                    <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
+                    <View style={[styles.userBubble, { backgroundColor: theme.userBubble, width: bubbleWidth }]}>
                       {item.text ? (
                         <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
                       ) : null}
@@ -562,7 +563,7 @@ export default function ChatScreen() {
                         </View>
                       ) : null}
                     </View>
-                    </NativeMenuOverlay>
+                    </MenuView>
                     <Pressable
                       onPress={() => retry(item)}
                       disabled={isRetrying}
@@ -584,12 +585,13 @@ export default function ChatScreen() {
               const body = match ? item.text.replace(match[0], '').trim() : item.text;
 
               return (
-                <NativeMenuOverlay
+                <MenuView
                   style={{ width: windowWidth - 32 }}
+                  shouldOpenOnLongPress
                   actions={assistantActions(item)}
-                  onAction={(action) => onAssistantAction(item, action)}
+                  onPressAction={({ nativeEvent }) => onAssistantAction(item, nativeEvent.event)}
                 >
-                <View style={styles.agentTurn}>
+                <View style={[styles.agentTurn, { width: windowWidth - 32 }]}>
                   {item.reasoning ? <ReasoningRow text={item.reasoning} theme={theme} /> : null}
                   {item.tools && item.tools.length > 0 ? (
                     <ToolCallsGroup tools={item.tools} theme={theme} />
@@ -611,7 +613,7 @@ export default function ChatScreen() {
                     <ClarificationCard clarification={item.clarification} theme={theme} />
                   ) : null}
                 </View>
-                </NativeMenuOverlay>
+                </MenuView>
               );
             }}
           />
@@ -1014,15 +1016,15 @@ const styles = StyleSheet.create({
   slashDescription: { fontSize: 13, flex: 1 },
   composerArea: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10, gap: 8 },
   collapsedComposer: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, paddingVertical: 6 },
-  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  collapsedToolCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
-  collapsedSend: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
+  collapsedToolCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  collapsedSend: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   inputShell: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 9, minHeight: 44, justifyContent: 'center' },
-  composerInput: { fontSize: 17, maxHeight: 132, paddingTop: 1, paddingBottom: 1 },
+  composerInput: { fontSize: 17, lineHeight: 22, maxHeight: 132, minHeight: 38, paddingTop: 4, paddingBottom: 12, textAlignVertical: 'center' },
   composerToolbar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 2 },
   toolCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   toolButton: { width: 36, height: 34, alignItems: 'center', justifyContent: 'center' },
-  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 4 },
+  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 4, marginLeft: 2 },
   modelLabel: { fontSize: 13, fontWeight: '500' },
   attachmentStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   attachmentThumb: { width: 54, height: 54, borderRadius: 12, overflow: 'hidden' },
