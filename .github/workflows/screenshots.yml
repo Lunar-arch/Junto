@@ -78,7 +78,7 @@ jobs:
 
       - name: Install app
         run: |
-          xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/Junto.app"
+          xcrun simctl install "$SIM_UDID" "$HOME/Library/Developer/Xcode/DerivedData/Build/Products/Release-iphonesimulator/Junto.app"
 
       - name: Cache Maestro
         uses: actions/cache@v4
