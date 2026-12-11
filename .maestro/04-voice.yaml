@@ -2,10 +2,7 @@ appId: com.nathanbarcroft.junto
 ---
 - launchApp:
     clearState: false
-- extendedWaitUntil:
-    visible: "Design review"
-    timeout: 120000
-- tapOn: "Voice mode"
+- openLink: junto://voice
 - extendedWaitUntil:
     visible: "Tap the dot to talk"
     timeout: 30000
