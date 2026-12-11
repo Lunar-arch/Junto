@@ -38,12 +38,18 @@ export function GlassSurface({
 
   if (hasSystemGlass && glass) {
     const GlassView = glass.GlassView as React.ComponentType<Record<string, unknown>>;
+    const rimColor =
+      tintColor ??
+      (theme.scheme === 'light' ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.14)');
+    const glassTint =
+      tintColor ??
+      (theme.scheme === 'light' ? 'rgba(255,255,255,0.45)' : undefined);
     return (
       <GlassView
         glassEffectStyle={effect}
-        tintColor={tintColor}
+        tintColor={glassTint}
         isInteractive={interactive}
-        style={style}
+        style={[style, { borderWidth: StyleSheet.hairlineWidth, borderColor: rimColor }]}
       >
         {children}
       </GlassView>
