@@ -220,7 +220,7 @@ export default function SessionsScreen() {
         </View>
         )}
 
-        <GlassSurface style={[styles.searchPill, searchOpen ? { flex: 1 } : null]}>
+        <GlassSurface style={styles.searchPill}>
           <Pressable
             onPress={() => setSearchOpen((open) => !open)}
             accessibilityLabel="Search sessions"
@@ -237,7 +237,9 @@ export default function SessionsScreen() {
               placeholderTextColor={theme.secondary}
               style={[styles.searchInput, { color: theme.text }]}
             />
-          ) : null}
+          ) : (
+            <Text style={[styles.searchLabel, { color: theme.secondary }]}>Search</Text>
+          )}
           <Pressable
             onPress={() => {}}
             accessibilityLabel="Settings"
@@ -392,12 +394,15 @@ const styles = StyleSheet.create({
   },
   dotSlot: { width: 90, height: 66, justifyContent: 'center' },
   searchPill: {
+    flex: 1,
+    marginLeft: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 999,
     paddingVertical: 2,
     overflow: 'hidden',
   },
+  searchLabel: { flex: 1, fontSize: 15 },
   searchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   searchInput: { minWidth: 120, flex: 1, fontSize: 15, paddingVertical: 8, paddingRight: 6 },
   avatar: {
