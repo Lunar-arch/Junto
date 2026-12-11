@@ -16,6 +16,8 @@ import { DotShader } from '@/components/DotShader';
 import { FadeInImage } from '@/components/FadeInImage';
 import { Icon } from '@/components/Icon';
 import { ChatTranscriptSkeleton } from '@/components/Skeleton';
+import { Markdown } from '@/components/Markdown';
+import { ApprovalCard, ReasoningRow, ToolCallsGroup, type ApprovalContent, type ToolCall } from '@/components/TranscriptCards';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
 import type { HostConfig } from '@/networking/host';
@@ -27,6 +29,9 @@ type TranscriptMessage = {
   id: string;
   role: string;
   text: string;
+  reasoning?: string;
+  tools?: ToolCall[];
+  approval?: ApprovalContent;
 };
 
 function decodeMessage(raw: unknown, index: number): TranscriptMessage {
@@ -38,7 +43,30 @@ function decodeMessage(raw: unknown, index: number): TranscriptMessage {
   const content = row.content ?? row.text ?? '';
   const text = typeof content === 'string' ? content : JSON.stringify(content);
   const id = typeof row.message_id === 'string' ? row.message_id : String(index);
-  return { id, role, text };
+  const reasoning = typeof row.reasoning === 'string' ? row.reasoning : undefined;
+  const tools = Array.isArray(row.tool_calls)
+    ? row.tool_calls
+        .filter((tool): tool is Record<string, unknown> => typeof tool === 'object' && tool !== null)
+        .map((tool) => ({
+          name: String(tool.name ?? tool.tool ?? 'tool'),
+          status: typeof tool.status === 'string' ? tool.status : undefined,
+        }))
+    : undefined;
+  const approval =
+    typeof row.approval === 'object' && row.approval !== null
+      ? {
+          description: String((row.approval as Record<string, unknown>).description ?? ''),
+          command:
+            typeof (row.approval as Record<string, unknown>).command === 'string'
+              ? String((row.approval as Record<string, unknown>).command)
+              : undefined,
+          scope:
+            typeof (row.approval as Record<string, unknown>).scope === 'string'
+              ? String((row.approval as Record<string, unknown>).scope)
+              : undefined,
+        }
+      : undefined;
+  return { id, role, text, reasoning, tools, approval };
 }
 
 const imagePattern = /!\[[^\]]*\]\((https?:[^)]+)\)/;
@@ -196,9 +224,12 @@ export default function ChatScreen() {
                   <View style={styles.agentHeader}>
                     <Icon name="sparkles" size={11} color={theme.accent} />
                   </View>
-                  {body.length > 0 ? (
-                    <Text style={[styles.agentText, { color: theme.text }]}>{body}</Text>
+                  {item.reasoning ? <ReasoningRow text={item.reasoning} theme={theme} /> : null}
+                  {item.tools && item.tools.length > 0 ? (
+                    <ToolCallsGroup tools={item.tools} theme={theme} />
                   ) : null}
+                  {body.length > 0 ? <Markdown text={body} theme={theme} /> : null}
+                  {item.approval ? <ApprovalCard approval={item.approval} theme={theme} /> : null}
                   {match ? (
                     <FadeInImage
                       uri={match[1]}

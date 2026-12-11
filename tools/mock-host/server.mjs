@@ -38,7 +38,7 @@ const longThread = [
   ['user', 'Now the dot is too far down.'],
   ['assistant', 'Trimmed the top padding to two points so its top edge sits at the notch.'],
   ['user', 'Add padding below it, the transparency makes it look tighter than it is.'],
-  ['assistant', 'Doubled the bottom padding to twelve points.'],
+  ['assistant', 'Doubled the bottom padding to `12` points, **not six**.'],
   ['user', 'The eyes are too far apart.'],
   ['assistant', 'Eye centres moved from 0.069 to 0.052 in eye space, seventy-five percent of the original spacing.'],
   ['user', 'Can he look at my finger while I drag?'],
@@ -48,7 +48,7 @@ const longThread = [
   ['user', 'Voice mode should fade the dot down when it opens.'],
   ['assistant', 'The chat dot scales to 0.3 and fades before the cover appears, and the voice orb scales up from 0.254 with a fade in.'],
   ['user', 'Reading in voice mode wraps lines early.'],
-  ['assistant', 'Column count now comes from the measured average glyph width at title three, not a fixed nine point four.'],
+  ['assistant', 'Column count now comes from the measured glyph width:\n```swift\nlet columns = max(8, Int(width / glyphWidth))\n```\nNo fixed nine point four.'],
   ['user', 'Max pitch and yaw to twenty-five.'],
   ['assistant', 'Both uniforms are twenty-five degrees now.'],
   ['user', 'And on-device means both speech directions.'],
@@ -106,10 +106,25 @@ const shortThreads = {
 
 function conversation(id) {
   const rows = id === 'stub-long-chat' ? longThread : (shortThreads[id] ?? []);
+  const decorations = id === 'stub-long-chat' ? {
+    1: { reasoning: 'The header should share the dot baseline, so the band needs its own height and the list has to start below it rather than under a sticky nav bar.' },
+    3: { approval: {
+      description: 'Build and install the app on the connected device.',
+      command: 'xcodebuild -workspace Hermex.xcworkspace -scheme HermesMobile -destination generic/platform=iOS build',
+      scope: 'Writes derived data under ~/Library/Developer/Xcode',
+    } },
+    5: { tool_calls: [
+      { name: 'read_file', status: 'done' },
+      { name: 'apply_patch', status: 'done' },
+      { name: 'xcodebuild', status: 'failed' },
+    ] },
+
+  } : {};
   return rows.map(([role, content], index) => ({
     message_id: `${id}-${index}`,
     role,
     content,
+    ...(decorations[index] ?? {}),
   }));
 }
 
@@ -156,6 +171,6 @@ const server = http.createServer((request, response) => {
   return json(response, 404, { detail: 'not found' });
 });
 
-server.listen(port, '127.0.0.1', () => {
+server.listen(port, process.env.HOST ?? '0.0.0.0', () => {
   console.log(`mock hermes host listening on http://127.0.0.1:${port}`);
 });
