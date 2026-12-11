@@ -47,6 +47,14 @@ jobs:
         working-directory: ios
         run: pod install
 
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: derived-${{ runner.os }}-${{ hashFiles('package-lock.json', 'ios/Podfile.lock') }}
+          restore-keys: |
+            derived-${{ runner.os }}-
+
       - name: Build
         run: |
           xcodebuild \
@@ -55,8 +63,10 @@ jobs:
             -configuration Release \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/build" \
+            -derivedDataPath "$HOME/Library/Developer/Xcode/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
             build
 
       - name: Boot simulator

@@ -34,6 +34,14 @@ jobs:
         working-directory: ios
         run: pod install
 
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: derived-${{ runner.os }}-${{ hashFiles('package-lock.json', 'ios/Podfile.lock') }}
+          restore-keys: |
+            derived-${{ runner.os }}-
+
       - name: Build
         run: |
           xcodebuild \
@@ -42,14 +50,16 @@ jobs:
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/build" \
+            -derivedDataPath "$HOME/Library/Developer/Xcode/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
             build
 
       - uses: actions/upload-artifact@v4
         with:
           name: hermex-rn-ios-simulator
-          path: ${{ runner.temp }}/build/Build/Products/Debug-iphonesimulator/Junto.app
+          path: ~/Library/Developer/Xcode/DerivedData/Build/Products/Debug-iphonesimulator/Junto.app
           retention-days: 14
 
   android:
