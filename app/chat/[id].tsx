@@ -16,7 +16,7 @@ import {
   Animated,
   FlatList,
   Image,
-  KeyboardAvoidingView,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -26,7 +26,7 @@ import {
   View,
   type GestureResponderEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DotShader } from '@/components/DotShader';
 import { FadeInImage } from '@/components/FadeInImage';
@@ -127,7 +127,7 @@ function decodeMessage(raw: unknown, index: number): TranscriptMessage {
 const imagePattern = /!\[[^\]]*\]\((https?:[^)]+)\)/;
 
 export default function ChatScreen() {
-  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { id, title, focus } = useLocalSearchParams<{ id: string; title?: string; focus?: string }>();
   const router = useRouter();
   const theme = useTheme();
   const [host, setHost] = useState<HostConfig | null>(null);
@@ -497,7 +497,24 @@ export default function ChatScreen() {
   }, [messages.length, liveTurn?.text.length]);
 
   const { width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const bubbleWidth = Math.min(windowWidth * 0.82, 340);
+  useEffect(() => {
+    if (focus === '1') setComposerFocused(true);
+  }, [focus]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   const composerExpanded = composerFocused || draft.length > 0 || attachments.length > 0 || recording || transcribing;
 
   const skeletonColor =
@@ -507,7 +524,7 @@ export default function ChatScreen() {
     <>
       <Stack.Screen options={{ title: title ?? (id === 'new' ? 'New chat' : 'Chat') }} />
       <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['bottom']}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={96}>
+        <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, opacity: contentOpacity }}>
           <FlatList
             ref={listRef}
@@ -746,7 +763,12 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        <View style={styles.composerArea}>
+        <View
+          style={[
+            styles.composerArea,
+            { marginBottom: keyboardHeight > 0 ? Math.max(0, keyboardHeight - insets.bottom + 8) : 0 },
+          ]}
+        >
           {composerExpanded && attachments.length > 0 ? (
             <View style={styles.attachmentStrip}>
               {attachments.map((attachment) => (
@@ -790,15 +812,12 @@ export default function ChatScreen() {
                 value={draft}
                 onChangeText={setDraft}
                 onFocus={() => setComposerFocused(true)}
-                onBlur={() => setComposerFocused(false)}
+                onBlur={() => { if (!draft.trim() && attachments.length === 0) setComposerFocused(false); }}
                 placeholder="Message"
                 placeholderTextColor={theme.secondary}
-                style={[
-                  styles.composerInput,
-                  composerExpanded ? styles.composerInputExpanded : styles.composerInputCollapsed,
-                  { color: theme.text },
-                ]}
-                multiline={composerExpanded}
+                style={[styles.composerInput, { color: theme.text }]}
+                multiline
+                autoFocus={focus === '1'}
               />
 
               {composerExpanded ? null : (
@@ -879,18 +898,23 @@ export default function ChatScreen() {
                 </View>
               </MenuView>
 
-              <MenuView
-                style={styles.modelChip}
+              <NativeMenuButton
+                style={styles.modelNameWrap}
                 actions={modelActions}
-                onPressAction={({ nativeEvent }) => setModel(nativeEvent.event)}
+                onAction={(action) => setModel(action)}
               >
-                <View style={styles.modelChip}>
-                  <Text style={[styles.modelLabel, { color: theme.secondary }]}>{model}</Text>
+                <View style={styles.modelNameRow}>
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={[styles.modelLabel, { color: theme.secondary, flexShrink: 1 }]}
+                  >
+                    {model}
+                  </Text>
+                  <View style={{ flex: 1 }} />
                   <Icon name="chevron.down" size={9} color={theme.secondary} />
                 </View>
-              </MenuView>
-
-              <View style={{ flex: 1 }} />
+              </NativeMenuButton>
 
               <MenuView
                 style={styles.toolButton}
@@ -940,7 +964,7 @@ export default function ChatScreen() {
           ) : null}
         </View>
 
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
     </>
   );
@@ -1024,17 +1048,19 @@ const styles = StyleSheet.create({
   collapsedToolCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   collapsedSend: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   inputShell: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 9, minHeight: 44, justifyContent: 'center' },
-  composerInput: { flex: 1, fontSize: 17, lineHeight: 22 },
+  composerInput: { flex: 1, fontSize: 17, lineHeight: 22, maxHeight: 132, paddingVertical: 0 },
   composerInputCollapsed: { paddingVertical: 0 },
   composerInputExpanded: { maxHeight: 132, minHeight: 38, paddingTop: 8, paddingBottom: 8, textAlignVertical: 'center' },
   composerToolbar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 2 },
   toolCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   toolButton: { width: 44, flexGrow: 0, height: 44, alignItems: 'center', justifyContent: 'center' },
   trailingControls: { flexDirection: 'row', alignItems: 'center', gap: 6, flexGrow: 0 },
+  modelNameWrap: { flex: 1, height: 44, justifyContent: 'center' },
+  modelNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 },
   modelChipWrap: { width: 46, height: 44, justifyContent: 'center', flexGrow: 0 },
   toolButtonWrap: { width: 44, height: 44, justifyContent: 'center', flexGrow: 0 },
   modelChip: { width: 46, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 44 },
-  modelLabel: { fontSize: 13, fontWeight: '500' },
+  modelLabel: { fontSize: 15, fontWeight: '500' },
   attachmentStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   attachmentThumb: { width: 54, height: 54, borderRadius: 12, overflow: 'hidden' },
   attachmentImage: { width: '100%', height: '100%' },
