@@ -135,6 +135,9 @@ export default function ChatScreen() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [attachments, setAttachments] = useState<{ uri: string; name: string }[]>([]);
+  const [model, setModel] = useState('Hermes 4');
+  const [workspace, setWorkspace] = useState('junto');
+  const [profile, setProfile] = useState('default');
   const [uploading, setUploading] = useState(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const player = useAudioPlayer();
@@ -213,7 +216,10 @@ export default function ChatScreen() {
   }, [gateway, id]);
 
   useEffect(() => {
-    loadHost().then(setHost);
+    loadHost().then((value) => {
+      setHost(value);
+      if (value?.profile) setProfile(value.profile);
+    });
   }, []);
 
   useEffect(() => {
@@ -290,14 +296,14 @@ export default function ChatScreen() {
         }
         await gateway.call('prompt.submit', {
           session_id: sessionID,
-          profile: host?.profile ?? null,
+          profile: profile === 'default' ? (host?.profile ?? null) : profile,
           text: value,
         });
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Send failed');
       }
     },
-    [gateway, host?.profile, id, router]
+    [gateway, host?.profile, id, profile, router]
   );
 
   const pickImages = useCallback(async () => {
@@ -581,9 +587,22 @@ export default function ChatScreen() {
 
         {composerFocused ? null : (
         <View style={styles.controls}>
-          <Pressable style={styles.controlChip} accessibilityLabel="Choose workspace path">
+          <Pressable
+            style={styles.controlChip}
+            accessibilityLabel="Choose workspace path"
+            onPress={() => {
+              if (Platform.OS !== 'ios') return;
+              const options = ['Cancel', 'junto', 'hermes', 'archimedes', 'sprout'];
+              ActionSheetIOS.showActionSheetWithOptions(
+                { options, cancelButtonIndex: 0 },
+                (index) => {
+                  if (index > 0) setWorkspace(options[index]);
+                }
+              );
+            }}
+          >
             <Icon name="folder" size={15} color={theme.secondary} />
-            <Text style={[styles.controlLabel, { color: theme.secondary }]}>junto</Text>
+            <Text style={[styles.controlLabel, { color: theme.secondary }]}>{workspace}</Text>
             <Icon name="chevron.down" size={10} color={theme.secondary} />
           </Pressable>
           <Pressable style={styles.controlChip} accessibilityLabel="Choose git branch">
@@ -591,9 +610,22 @@ export default function ChatScreen() {
             <Text style={[styles.controlLabel, { color: theme.secondary }]}>main</Text>
             <Icon name="chevron.down" size={10} color={theme.secondary} />
           </Pressable>
-          <Pressable style={styles.controlChip} accessibilityLabel="Profile: default">
+          <Pressable
+            style={styles.controlChip}
+            accessibilityLabel="Choose profile"
+            onPress={() => {
+              if (Platform.OS !== 'ios') return;
+              const options = ['Cancel', 'default', 'archimedes', 'junto', 'hermes'];
+              ActionSheetIOS.showActionSheetWithOptions(
+                { options, cancelButtonIndex: 0 },
+                (index) => {
+                  if (index > 0) setProfile(options[index]);
+                }
+              );
+            }}
+          >
             <Icon name="person.crop.circle" size={15} color={theme.secondary} />
-            <Text style={[styles.controlLabel, { color: theme.secondary }]}>default</Text>
+            <Text style={[styles.controlLabel, { color: theme.secondary }]}>{profile}</Text>
             <Icon name="chevron.down" size={10} color={theme.secondary} />
           </Pressable>
         </View>
@@ -653,9 +685,22 @@ export default function ChatScreen() {
             style={[styles.composerInput, { color: theme.text }]}
             multiline
           />
-          <Pressable style={styles.modelChip} accessibilityLabel="Model settings">
+          <Pressable
+            style={styles.modelChip}
+            accessibilityLabel="Model settings"
+            onPress={() => {
+              if (Platform.OS !== 'ios') return;
+              const options = ['Cancel', 'Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'];
+              ActionSheetIOS.showActionSheetWithOptions(
+                { options, cancelButtonIndex: 0 },
+                (index) => {
+                  if (index > 0) setModel(options[index]);
+                }
+              );
+            }}
+          >
             <Icon name="sparkles" size={14} color={theme.secondary} />
-            <Text style={[styles.modelLabel, { color: theme.secondary }]}>Hermes 4</Text>
+            <Text style={[styles.modelLabel, { color: theme.secondary }]}>{model}</Text>
             <Icon name="chevron.down" size={9} color={theme.secondary} />
           </Pressable>
           <Pressable
