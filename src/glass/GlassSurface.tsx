@@ -45,14 +45,16 @@ export function GlassSurface({
       tintColor ??
       (theme.scheme === 'light' ? 'rgba(255,255,255,0.45)' : undefined);
     return (
-      <GlassView
-        glassEffectStyle={effect}
-        tintColor={glassTint}
-        isInteractive={interactive}
-        style={[style, { borderWidth: StyleSheet.hairlineWidth, borderColor: rimColor }]}
-      >
+      <View style={[styles.clip, style, { borderWidth: StyleSheet.hairlineWidth, borderColor: rimColor }]}>
+        <GlassView
+          glassEffectStyle={effect}
+          tintColor={glassTint}
+          isInteractive={interactive}
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
         {children}
-      </GlassView>
+      </View>
     );
   }
 
@@ -86,6 +88,7 @@ export function GlassSurface({
 }
 
 const styles = StyleSheet.create({
+  clip: { overflow: 'hidden' },
   rim: {
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
