@@ -85,6 +85,7 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [liveTurn, setLiveTurn] = useState<TranscriptMessage | null>(null);
+  const [sending, setSending] = useState(false);
   const liveRef = useRef<TranscriptMessage | null>(null);
   const listRef = useRef<FlatList<TranscriptMessage>>(null);
   const [showSkeleton, setShowSkeleton] = useState(id !== 'new');
@@ -250,7 +251,9 @@ export default function ChatScreen() {
       ...current,
       { id: `local-${Date.now()}`, role: 'user', text },
     ]);
+    setSending(true);
     await submitText(text);
+    setSending(false);
   }, [draft, submitText]);
 
   const retry = useCallback(
@@ -418,10 +421,15 @@ export default function ChatScreen() {
           </Pressable>
           <Pressable
             onPress={send}
-            style={[styles.sendButton, { backgroundColor: theme.accent }]}
+            disabled={sending}
+            style={[styles.sendButton, { backgroundColor: theme.accent, opacity: sending ? 0.6 : 1 }]}
             accessibilityLabel="Send"
           >
-            <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
+            {sending ? (
+              <ActivityIndicator size="small" color={theme.onAccent} />
+            ) : (
+              <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
+            )}
           </Pressable>
         </GlassSurface>
         </KeyboardAvoidingView>
