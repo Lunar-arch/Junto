@@ -189,8 +189,11 @@ export default function VoiceScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <Pressable
-        onPress={() => router.back()}
-        style={[styles.close, { top: insets.top + 8 }]}
+        onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }}
+        style={[styles.close, { top: insets.top + 8, zIndex: 20 }]}
         accessibilityLabel="Close voice mode"
       >
         <GlassSurface style={styles.closeGlass}>
@@ -284,7 +287,7 @@ export default function VoiceScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000000' },
-  close: { position: 'absolute', top: 14, right: 16, zIndex: 2 },
+  close: { position: 'absolute', top: 14, right: 16, zIndex: 20, elevation: 20 },
   closeGlass: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   stageDocked: { flex: 0, paddingTop: 24, paddingBottom: 8, gap: 6 },

@@ -12,10 +12,12 @@ import {
   Text,
   TextInput,
   View,
+  type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DotShader } from '@/components/DotShader';
+import { ContextMenu, type MenuAnchor, type MenuItem } from '@/components/ContextMenu';
 import { SessionListSkeleton } from '@/components/Skeleton';
 import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
@@ -57,6 +59,7 @@ export default function SessionsScreen() {
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null);
   const [tab, setTab] = useState<'sessions' | 'bots'>('sessions');
   const [refreshing, setRefreshing] = useState(false);
   const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting');
@@ -143,32 +146,47 @@ export default function SessionsScreen() {
     );
   }, []);
 
+  const openMenu = useCallback((event: GestureResponderEvent, items: MenuItem[]) => {
+    const { pageX, pageY } = event.nativeEvent;
+    setMenu({ anchor: { x: pageX, y: pageY, width: 0, height: 0 }, items });
+  }, []);
+
   const presentSessionMenu = useCallback(
-    (row: SessionRow) => {
-      if (Platform.OS !== 'ios') return;
+    (event: GestureResponderEvent, row: SessionRow) => {
       const sessionID = sessionIdentifier(row);
       if (!sessionID) return;
       const pinned = row.pinned === true;
       const unread = row.unread === true;
-      const options = ['Cancel', pinned ? 'Unpin' : 'Pin', unread ? 'Mark as read' : 'Mark as unread', 'Rename', 'Delete'];
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options, cancelButtonIndex: 0, destructiveButtonIndex: 4 },
-        (index) => {
-          if (index === 1) mutateSession(sessionID, { pinned: !pinned });
-          if (index === 2) mutateSession(sessionID, { unread: !unread });
-          if (index === 3) {
+      openMenu(event, [
+        {
+          label: pinned ? 'Unpin' : 'Pin',
+          icon: 'pin.fill',
+          onPress: () => mutateSession(sessionID, { pinned: !pinned }),
+        },
+        {
+          label: unread ? 'Mark as read' : 'Mark as unread',
+          icon: 'envelope',
+          onPress: () => mutateSession(sessionID, { unread: !unread }),
+        },
+        {
+          label: 'Rename',
+          icon: 'pencil',
+          onPress: () =>
             Alert.prompt('Rename session', undefined, (text) => {
               const title = text.trim();
               if (title) mutateSession(sessionID, { title });
-            });
-          }
-          if (index === 4) {
-            setSessions((current) => current.filter((item) => sessionIdentifier(item) !== sessionID));
-          }
-        }
-      );
+            }),
+        },
+        {
+          label: 'Delete',
+          icon: 'trash',
+          destructive: true,
+          onPress: () =>
+            setSessions((current) => current.filter((item) => sessionIdentifier(item) !== sessionID)),
+        },
+      ]);
     },
-    [mutateSession]
+    [mutateSession, openMenu]
   );
 
   const projects = useMemo(() => {
@@ -213,7 +231,7 @@ export default function SessionsScreen() {
       <Pressable
         key={id}
         onPress={() => openSession(row)}
-        onLongPress={() => presentSessionMenu(row)}
+        onLongPress={(event) => presentSessionMenu(event, row)}
         delayLongPress={280}
         accessibilityRole="button"
         accessibilityLabel={title}
@@ -423,31 +441,7 @@ export default function SessionsScreen() {
         ]}
       />
       <View pointerEvents="box-none" style={[styles.bottomBar, { bottom: insets.bottom + 8 }]}>
-        <GlassSurface style={styles.bottomBarGlass}>
-          <Pressable
-            style={styles.barButton}
-            accessibilityLabel="Menu"
-            onPress={() => {
-              if (Platform.OS !== 'ios') return;
-              ActionSheetIOS.showActionSheetWithOptions(
-                {
-                  options: ['Cancel', 'Settings', 'New chat', host ? 'Disconnect' : 'Connect'],
-                  cancelButtonIndex: 0,
-                  destructiveButtonIndex: host ? 3 : undefined,
-                },
-                (index) => {
-                  if (index === 1) router.push('/settings');
-                  if (index === 2) router.push({ pathname: '/chat/[id]', params: { id: 'new', title: 'New chat' } });
-                  if (index === 3) {
-                    if (host) disconnect();
-                  }
-                }
-              );
-            }}
-          >
-            <Icon name="line.3.horizontal" size={22} color={theme.text} />
-          </Pressable>
-
+        <GlassSurface style={styles.segmentedGlass}>
           <View style={styles.segmented}>
             <Pressable
               onPress={() => setTab('bots')}
@@ -464,17 +458,27 @@ export default function SessionsScreen() {
               <Text style={[styles.segmentLabel, { color: theme.text }]}>Sessions</Text>
             </Pressable>
           </View>
-
-          <Pressable
-            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
-            accessibilityRole="button"
-            accessibilityLabel="New chat"
-            style={styles.barButton}
-          >
-            <Icon name="square.and.pencil" size={21} color={theme.text} />
-          </Pressable>
         </GlassSurface>
+
+        <Pressable
+          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+          accessibilityRole="button"
+          accessibilityLabel="New chat"
+          style={styles.composeButton}
+        >
+          <GlassSurface style={styles.composeGlass}>
+            <Icon name="square.and.pencil" size={19} color={theme.text} />
+            <Text style={[styles.chatButtonLabel, { color: theme.text }]}>Chat</Text>
+          </GlassSurface>
+        </Pressable>
       </View>
+
+      <ContextMenu
+        visible={menu !== null}
+        anchor={menu?.anchor ?? null}
+        items={menu?.items ?? []}
+        onClose={() => setMenu(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -573,17 +577,28 @@ const styles = StyleSheet.create({
     elevation: 10,
     left: 16,
     right: 16,
-  },
-  circleButton: { width: 56, height: 56, borderRadius: 28 },
-  circleInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bottomBarGlass: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+  },
+  segmentedGlass: {
     height: 60,
     borderRadius: 30,
     paddingHorizontal: 8,
+    justifyContent: 'center',
   },
+  composeButton: { position: 'absolute', right: 0 },
+  composeGlass: {
+    height: 56,
+    borderRadius: 28,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  chatButtonLabel: { fontSize: 16, fontWeight: '600' },
+  circleButton: { width: 56, height: 56, borderRadius: 28 },
+  circleInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   barButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   segmented: {
     flexDirection: 'row',
@@ -592,11 +607,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   segment: {
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     height: 44,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentLabel: { fontSize: 17, fontWeight: '500' },
+  segmentLabel: { fontSize: 16, fontWeight: '500' },
 });

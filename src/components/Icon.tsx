@@ -39,6 +39,16 @@ const symbolMap: Record<string, string> = {
   'questionmark.circle': 'help-circle-outline',
   'speaker.wave.2': 'volume-high',
   'stop.fill': 'stop',
+  'waveform': 'pulse-outline',
+  'text.microphone': 'mic-outline',
+  'cpu': 'hardware-chip-outline',
+  'trash': 'trash-outline',
+  'envelope': 'mail-outline',
+  'checkmark': 'checkmark',
+  'pencil': 'pencil',
+  'camera': 'camera-outline',
+  'photo': 'image-outline',
+  'doc.on.doc': 'copy-outline',
 };
 
 const ioniconsMap: Record<string, string> = {
@@ -69,6 +79,16 @@ const ioniconsMap: Record<string, string> = {
   'questionmark.circle': 'help-circle-outline',
   'speaker.wave.2': 'volume-high',
   'stop.fill': 'stop',
+  'waveform': 'pulse-outline',
+  'text.microphone': 'mic-outline',
+  'cpu': 'hardware-chip-outline',
+  'trash': 'trash-outline',
+  'envelope': 'mail-outline',
+  'checkmark': 'checkmark',
+  'pencil': 'pencil',
+  'camera': 'camera-outline',
+  'photo': 'image-outline',
+  'doc.on.doc': 'copy-outline',
 };
 
 export function Icon({ name, size = 21, color, weight = 'semibold' }: Props) {

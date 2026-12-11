@@ -23,6 +23,7 @@ import {
   TextInput,
   Platform,
   View,
+  type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -30,6 +31,7 @@ import { DotShader } from '@/components/DotShader';
 import { FadeInImage } from '@/components/FadeInImage';
 import { Icon } from '@/components/Icon';
 import { ChatTranscriptSkeleton } from '@/components/Skeleton';
+import { ContextMenu, type MenuAnchor, type MenuItem } from '@/components/ContextMenu';
 import { Markdown } from '@/components/Markdown';
 import {
   ApprovalCard,
@@ -138,6 +140,7 @@ export default function ChatScreen() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [attachments, setAttachments] = useState<{ uri: string; name: string }[]>([]);
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null);
   const [model, setModel] = useState('Hermes 4');
   const [workspace, setWorkspace] = useState('junto');
   const [profile, setProfile] = useState('default');
@@ -344,6 +347,23 @@ export default function ChatScreen() {
     ].slice(0, 4));
   }, []);
 
+  const pickFromCamera = useCallback(async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      setError('Camera permission denied');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
+    if (result.canceled) return;
+    setAttachments((current) => [
+      ...current,
+      ...result.assets.map((asset, index) => ({
+        uri: asset.uri,
+        name: asset.fileName ?? `photo-${Date.now()}-${index}.jpg`,
+      })),
+    ].slice(0, 4));
+  }, []);
+
   const send = useCallback(async () => {
     const text = draft.trim();
     if (!text && attachments.length === 0) return;
@@ -376,32 +396,36 @@ export default function ChatScreen() {
     }
   }, [attachments, draft, host, submitText]);
 
+  const openMenu = useCallback((event: GestureResponderEvent, items: MenuItem[]) => {
+    const { pageX, pageY } = event.nativeEvent;
+    setMenu({ anchor: { x: pageX, y: pageY, width: 0, height: 0 }, items });
+  }, []);
+
   const presentAssistantMenu = useCallback(
-    (message: TranscriptMessage) => {
-      if (Platform.OS !== 'ios') return;
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['Cancel', 'Copy', 'Listen', 'Regenerate'], cancelButtonIndex: 0 },
-        async (index) => {
-          if (index === 1) Clipboard.setStringAsync(message.text);
-          if (index === 2 && host) {
-            try {
-              const uri = await synthesizeSpeech(host, message.text);
-              player.replace({ uri });
-              player.play();
-              setSpeaking(true);
-            } catch (cause) {
-              setError(cause instanceof Error ? cause.message : 'Could not read this message');
-            }
-          }
-          if (index === 3) {
-            const position = messages.findIndex((item) => item.id === message.id);
-            const prior = messages.slice(0, position).reverse().find((item) => item.role === 'user');
-            if (prior) submitText(prior.text);
-          }
+    (event: GestureResponderEvent, message: TranscriptMessage) => {
+      const listen = async () => {
+        if (!host) return;
+        try {
+          const uri = await synthesizeSpeech(host, message.text);
+          player.replace({ uri });
+          player.play();
+          setSpeaking(true);
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : 'Could not read this message');
         }
-      );
+      };
+      const regenerate = () => {
+        const position = messages.findIndex((item) => item.id === message.id);
+        const prior = messages.slice(0, position).reverse().find((item) => item.role === 'user');
+        if (prior) submitText(prior.text);
+      };
+      openMenu(event, [
+        { label: 'Copy', icon: 'doc.on.doc', onPress: () => Clipboard.setStringAsync(message.text) },
+        { label: 'Listen', icon: 'speaker.wave.2', onPress: listen },
+        { label: 'Regenerate', icon: 'arrow.clockwise', onPress: regenerate },
+      ]);
     },
-    [host, messages, player, submitText]
+    [host, messages, openMenu, player, submitText]
   );
 
   const toggleDictation = useCallback(async () => {
@@ -450,6 +474,8 @@ export default function ChatScreen() {
     return () => clearTimeout(timer);
   }, [messages.length, liveTurn?.text.length]);
 
+  const composerExpanded = composerFocused || draft.length > 0 || attachments.length > 0 || recording || transcribing;
+
   const skeletonColor =
     theme.scheme === 'dark' ? 'rgba(235,235,245,0.14)' : 'rgba(60,60,67,0.14)';
 
@@ -491,17 +517,13 @@ export default function ChatScreen() {
                   <View style={styles.userRow}>
                     <Pressable
                       style={[styles.userBubble, { backgroundColor: theme.userBubble }]}
-                      onLongPress={() => {
-                        if (Platform.OS !== 'ios') return;
-                        ActionSheetIOS.showActionSheetWithOptions(
-                          { options: ['Cancel', 'Copy', 'Retry', 'Edit in composer'], cancelButtonIndex: 0 },
-                          (index) => {
-                            if (index === 1) Clipboard.setStringAsync(item.text);
-                            if (index === 2) retry(item);
-                            if (index === 3) setDraft(item.text);
-                          }
-                        );
-                      }}
+                      onLongPress={(event) =>
+                        openMenu(event, [
+                          { label: 'Copy', icon: 'doc.on.doc', onPress: () => Clipboard.setStringAsync(item.text) },
+                          { label: 'Retry', icon: 'arrow.clockwise', onPress: () => retry(item) },
+                          { label: 'Edit in composer', icon: 'pencil', onPress: () => setDraft(item.text) },
+                        ])
+                      }
                       delayLongPress={280}
                     >
                       {item.text ? (
@@ -536,10 +558,7 @@ export default function ChatScreen() {
               const body = match ? item.text.replace(match[0], '').trim() : item.text;
 
               return (
-                <Pressable style={styles.agentTurn} onLongPress={() => presentAssistantMenu(item)} delayLongPress={280}>
-                  <View style={styles.agentHeader}>
-                    <Icon name="sparkles" size={11} color={theme.accent} />
-                  </View>
+                <Pressable style={styles.agentTurn} onLongPress={(event) => presentAssistantMenu(event, item)} delayLongPress={280}>
                   {item.reasoning ? <ReasoningRow text={item.reasoning} theme={theme} /> : null}
                   {item.tools && item.tools.length > 0 ? (
                     <ToolCallsGroup tools={item.tools} theme={theme} />
@@ -611,7 +630,7 @@ export default function ChatScreen() {
           </Pressable>
         ) : null}
 
-        {composerFocused ? null : (
+        {composerExpanded ? null : (
         <View style={styles.controls}>
           <Pressable
             style={styles.controlChip}
@@ -693,85 +712,234 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        <GlassSurface style={styles.composer} effect="clear">
-          <Pressable
-            style={[styles.composerCircle, { backgroundColor: theme.fill }]}
-            accessibilityLabel="Add"
-            onPress={pickImages}
-          >
-            <Icon name="plus" size={18} color={theme.text} />
-          </Pressable>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            onFocus={() => setComposerFocused(true)}
-            onBlur={() => setComposerFocused(false)}
-            placeholder="Message"
-            placeholderTextColor={theme.secondary}
-            style={[styles.composerInput, { color: theme.text }]}
-            multiline
-          />
-          <Pressable
-            style={styles.modelChip}
-            accessibilityLabel="Model settings"
-            onPress={() => {
-              if (Platform.OS !== 'ios') return;
-              const options = ['Cancel', 'Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'];
-              ActionSheetIOS.showActionSheetWithOptions(
-                { options, cancelButtonIndex: 0 },
-                (index) => {
-                  if (index > 0) setModel(options[index]);
+        <View style={styles.composerArea}>
+          {composerExpanded && attachments.length > 0 ? (
+            <View style={styles.attachmentStrip}>
+              {attachments.map((attachment) => (
+                <View key={attachment.uri} style={styles.attachmentThumb}>
+                  <Image source={{ uri: attachment.uri }} style={styles.attachmentImage} />
+                  <Pressable
+                    onPress={() =>
+                      setAttachments((current) => current.filter((item) => item.uri !== attachment.uri))
+                    }
+                    style={styles.attachmentRemove}
+                    accessibilityLabel="Remove attachment"
+                  >
+                    <Icon name="xmark" size={10} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={[composerExpanded ? styles.inputShell : styles.collapsedComposer, { backgroundColor: theme.surface, borderColor: theme.separator }]}>
+            <View style={styles.composerRow}>
+              {composerExpanded ? null : (
+                <Pressable
+                  style={[styles.collapsedToolCircle, { backgroundColor: theme.fill }]}
+                  accessibilityLabel="Add"
+                  onPress={(event) =>
+                    openMenu(event, [
+                      { label: 'Photo Library', icon: 'photo', onPress: pickImages },
+                      { label: 'Camera', icon: 'camera', onPress: pickFromCamera },
+                    ])
+                  }
+                >
+                  <Icon name="plus" size={17} color={theme.text} />
+                </Pressable>
+              )}
+
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                onFocus={() => setComposerFocused(true)}
+                onBlur={() => setComposerFocused(false)}
+                placeholder="Message"
+                placeholderTextColor={theme.secondary}
+                style={[styles.composerInput, { color: theme.text }]}
+                multiline
+              />
+
+              {composerExpanded ? null : (
+                <>
+                  <Pressable
+                    style={styles.modelChip}
+                    accessibilityLabel="Model settings"
+                    onPress={(event) =>
+                      openMenu(
+                        event,
+                        ['Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'].map((option) => ({
+                          label: option,
+                          icon: option === model ? 'checkmark' : undefined,
+                          onPress: () => setModel(option),
+                        }))
+                      )
+                    }
+                  >
+                    <Icon name="cpu" size={16} color={theme.secondary} />
+                    <Icon name="chevron.down" size={9} color={theme.secondary} />
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.toolButton}
+                    accessibilityLabel="Voice controls"
+                    onPress={(event) =>
+                      openMenu(event, [
+                        { label: 'Record voice note', icon: 'mic.fill', onPress: () => {} },
+                        {
+                          label: 'Transcribe',
+                          icon: 'text.microphone',
+                          onPress: () =>
+                            toggleDictation().catch(() => {}),
+                        },
+                        {
+                          label: 'Voice mode',
+                          icon: 'waveform',
+                          onPress: () => router.push({ pathname: '/voice', params: { id, title: title ?? '' } }),
+                        },
+                      ])
+                    }
+                  >
+                    {recording ? (
+                      <View style={styles.recordingDot} />
+                    ) : (
+                      <Icon name="mic.fill" size={17} color={theme.text} />
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    onPress={async () => {
+                      if (!busy) {
+                        send();
+                        return;
+                      }
+                      if (!gateway || !host) return;
+                      try {
+                        await gateway.call('session.interrupt', {
+                          session_id: id,
+                          profile: host.profile ?? null,
+                        });
+                      } catch {
+                        // The turn may already be finished.
+                      }
+                      setSending(false);
+                      setLiveTurn(null);
+                      liveRef.current = null;
+                    }}
+                    style={[styles.collapsedSend, { backgroundColor: theme.accent }]}
+                    accessibilityLabel={busy ? 'Stop' : 'Send'}
+                  >
+                    {busy ? (
+                      <Icon name="stop.fill" size={12} color={theme.onAccent} weight="bold" />
+                    ) : (
+                      <Icon name="arrow.up" size={15} color={theme.onAccent} weight="bold" />
+                    )}
+                  </Pressable>
+                </>
+              )}
+            </View>
+          </View>
+
+          {composerExpanded ? (
+            <View style={styles.composerToolbar}>
+              <Pressable
+                style={[styles.toolCircle, { backgroundColor: theme.fill }]}
+                accessibilityLabel="Add"
+                onPress={(event) =>
+                  openMenu(event, [
+                    { label: 'Photo Library', icon: 'photo', onPress: pickImages },
+                    { label: 'Camera', icon: 'camera', onPress: pickFromCamera },
+                  ])
                 }
-              );
-            }}
-          >
-            <Icon name="sparkles" size={14} color={theme.secondary} />
-            <Text style={[styles.modelLabel, { color: theme.secondary }]}>{model}</Text>
-            <Icon name="chevron.down" size={9} color={theme.secondary} />
-          </Pressable>
-          <Pressable
-            style={styles.composerIcon}
-            accessibilityLabel={recording ? 'Stop dictation' : 'Dictate'}
-            onPress={toggleDictation}
-            disabled={transcribing}
-          >
-            {transcribing ? (
-              <ActivityIndicator size="small" color={theme.secondary} />
-            ) : recording ? (
-              <View style={styles.recordingDot} />
-            ) : (
-              <Icon name="mic.fill" size={18} color={theme.text} />
-            )}
-          </Pressable>
-          <Pressable
-            onPress={async () => {
-              if (!busy) {
-                send();
-                return;
-              }
-              if (!gateway || !host) return;
-              try {
-                await gateway.call('session.interrupt', {
-                  session_id: id,
-                  profile: host.profile ?? null,
-                });
-              } catch {
-                // The turn may already be finished.
-              }
-              setSending(false);
-              setLiveTurn(null);
-              liveRef.current = null;
-            }}
-            style={[styles.sendButton, { backgroundColor: theme.accent }]}
-            accessibilityLabel={busy ? 'Stop' : 'Send'}
-          >
-            {busy ? (
-              <Icon name="stop.fill" size={14} color={theme.onAccent} weight="bold" />
-            ) : (
-              <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
-            )}
-          </Pressable>
-        </GlassSurface>
+              >
+                <Icon name="plus" size={18} color={theme.text} />
+              </Pressable>
+
+              <Pressable
+                style={styles.modelChip}
+                accessibilityLabel="Model settings"
+                onPress={(event) =>
+                  openMenu(
+                    event,
+                    ['Hermes 4', 'Hermes 4 Turbo', 'GPT-5', 'Claude Sonnet'].map((option) => ({
+                      label: option,
+                      icon: option === model ? 'checkmark' : undefined,
+                      onPress: () => setModel(option),
+                    }))
+                  )
+                }
+              >
+                <Text style={[styles.modelLabel, { color: theme.secondary }]}>{model}</Text>
+                <Icon name="chevron.down" size={9} color={theme.secondary} />
+              </Pressable>
+
+              <View style={{ flex: 1 }} />
+
+              <Pressable
+                style={styles.toolButton}
+                accessibilityLabel="Voice controls"
+                onPress={(event) =>
+                  openMenu(event, [
+                    { label: 'Record voice note', icon: 'mic.fill', onPress: () => {} },
+                    {
+                      label: 'Transcribe',
+                      icon: 'text.microphone',
+                      onPress: () => toggleDictation().catch(() => {}),
+                    },
+                    {
+                      label: 'Voice mode',
+                      icon: 'waveform',
+                      onPress: () => router.push({ pathname: '/voice', params: { id, title: title ?? '' } }),
+                    },
+                  ])
+                }
+              >
+                {recording ? (
+                  <View style={styles.recordingDot} />
+                ) : transcribing ? (
+                  <ActivityIndicator size="small" color={theme.secondary} />
+                ) : (
+                  <Icon name="mic.fill" size={18} color={theme.text} />
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={async () => {
+                  if (!busy) {
+                    send();
+                    return;
+                  }
+                  if (!gateway || !host) return;
+                  try {
+                    await gateway.call('session.interrupt', {
+                      session_id: id,
+                      profile: host.profile ?? null,
+                    });
+                  } catch {
+                    // The turn may already be finished.
+                  }
+                  setSending(false);
+                  setLiveTurn(null);
+                  liveRef.current = null;
+                }}
+                style={[styles.sendButton, { backgroundColor: theme.accent }]}
+                accessibilityLabel={busy ? 'Stop' : 'Send'}
+              >
+                {busy ? (
+                  <Icon name="stop.fill" size={14} color={theme.onAccent} weight="bold" />
+                ) : (
+                  <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
+                )}
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+        <ContextMenu
+          visible={menu !== null}
+          anchor={menu?.anchor ?? null}
+          items={menu?.items ?? []}
+          onClose={() => setMenu(null)}
+        />
         </KeyboardAvoidingView>
       </SafeAreaView>
     </>
@@ -848,19 +1016,17 @@ const styles = StyleSheet.create({
   slashRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8 },
   slashName: { fontSize: 15, fontWeight: '600', width: 92 },
   slashDescription: { fontSize: 13, flex: 1 },
-  composer: {
-    marginHorizontal: 12,
-    marginBottom: 6,
-    borderRadius: 26,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  composerCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  composerInput: { flex: 1, fontSize: 17, maxHeight: 120, paddingTop: 5, paddingBottom: 5 },
-  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+  composerArea: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 2, gap: 8 },
+  collapsedComposer: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, paddingVertical: 6 },
+  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  collapsedToolCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  collapsedSend: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  inputShell: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 9, minHeight: 44, justifyContent: 'center' },
+  composerInput: { fontSize: 17, maxHeight: 132, paddingTop: 1, paddingBottom: 1 },
+  composerToolbar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 2 },
+  toolCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  toolButton: { width: 36, height: 34, alignItems: 'center', justifyContent: 'center' },
+  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 4 },
   modelLabel: { fontSize: 13, fontWeight: '500' },
   attachmentStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   attachmentThumb: { width: 54, height: 54, borderRadius: 12, overflow: 'hidden' },
