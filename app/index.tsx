@@ -1,8 +1,9 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -52,6 +53,7 @@ export default function SessionsScreen() {
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTab] = useState<'sessions' | 'bots'>('sessions');
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     loadHost().then((saved) => {
@@ -78,6 +80,19 @@ export default function SessionsScreen() {
 
   useEffect(() => {
     if (host) refresh(host);
+  }, [host, refresh]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (host) refresh(host);
+    }, [host, refresh])
+  );
+
+  const pullToRefresh = useCallback(async () => {
+    if (!host) return;
+    setRefreshing(true);
+    await refresh(host);
+    setRefreshing(false);
   }, [host, refresh]);
 
   const connect = useCallback(async () => {
@@ -192,7 +207,13 @@ export default function SessionsScreen() {
         </GlassSurface>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={theme.secondary} />
+        }
+      >
         <View style={styles.utility}>
           {utilityLinks.map((link) => (
             <Pressable
