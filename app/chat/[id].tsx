@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
+  KeyboardAvoidingView,
   Pressable,
   StyleSheet,
   Text,
@@ -85,6 +86,7 @@ export default function ChatScreen() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [liveTurn, setLiveTurn] = useState<TranscriptMessage | null>(null);
   const liveRef = useRef<TranscriptMessage | null>(null);
+  const listRef = useRef<FlatList<TranscriptMessage>>(null);
   const [showSkeleton, setShowSkeleton] = useState(id !== 'new');
   const skeletonOpacity = useRef(new Animated.Value(1)).current;
   const contentOpacity = useRef(new Animated.Value(id === 'new' ? 1 : 0)).current;
@@ -260,6 +262,12 @@ export default function ChatScreen() {
     [submitText]
   );
 
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
+    return () => clearTimeout(timer);
+  }, [messages.length, liveTurn?.text.length]);
+
   const skeletonColor =
     theme.scheme === 'dark' ? 'rgba(235,235,245,0.14)' : 'rgba(60,60,67,0.14)';
 
@@ -267,10 +275,12 @@ export default function ChatScreen() {
     <>
       <Stack.Screen options={{ title: title ?? (id === 'new' ? 'New chat' : 'Chat') }} />
       <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['bottom']}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={96}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Animated.View style={{ flex: 1, opacity: contentOpacity }}>
           <FlatList
+            ref={listRef}
             data={liveTurn ? [...messages, liveTurn] : messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
@@ -414,6 +424,7 @@ export default function ChatScreen() {
             <Icon name="arrow.up" size={16} color={theme.onAccent} weight="bold" />
           </Pressable>
         </GlassSurface>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </>
   );
