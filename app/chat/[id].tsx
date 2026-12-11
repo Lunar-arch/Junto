@@ -496,7 +496,7 @@ export default function ChatScreen() {
             tint={theme.accent}
             background={theme.canvas}
             interactive
-            onTap={() => router.push('/voice')}
+            onTap={() => router.push({ pathname: '/voice', params: { id, title: title ?? '' } })}
           />
         </View>
 
