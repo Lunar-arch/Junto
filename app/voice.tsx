@@ -1,4 +1,5 @@
-import React from 'react';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,12 +13,23 @@ const transcript = [
   { isUser: false, text: 'I have it. You left off on the header padding.' },
 ];
 
+const routes = ['On-device', 'Server'] as const;
+const speeds = [0.9, 1.0, 1.1, 1.2] as const;
+
 export default function VoiceScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [muted, setMuted] = useState(false);
+  const [routeIndex, setRouteIndex] = useState(0);
+  const [speedIndex, setSpeedIndex] = useState(1);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <Pressable style={[styles.close, { top: insets.top + 8 }]} accessibilityLabel="Close voice mode">
+      <Pressable
+        onPress={() => router.back()}
+        style={[styles.close, { top: insets.top + 8 }]}
+        accessibilityLabel="Close voice mode"
+      >
         <GlassSurface style={styles.closeGlass}>
           <Icon name="xmark" size={17} color="#FFFFFF" weight="semibold" />
         </GlassSurface>
@@ -31,10 +43,7 @@ export default function VoiceScreen() {
         {transcript.map((line, index) => (
           <Text
             key={index}
-            style={[
-              styles.line,
-              line.isUser ? styles.userLine : styles.agentLine,
-            ]}
+            style={[styles.line, line.isUser ? styles.userLine : styles.agentLine]}
           >
             {line.text}
           </Text>
@@ -42,17 +51,37 @@ export default function VoiceScreen() {
       </View>
 
       <View style={styles.bottomBar}>
-        <GlassSurface style={styles.menuPill}>
-          <Text style={styles.menuLabel}>On-device</Text>
-        </GlassSurface>
+        <Pressable
+          onPress={() => setRouteIndex((index) => (index + 1) % routes.length)}
+          accessibilityLabel="Voice pipeline"
+        >
+          <GlassSurface style={styles.menuPill}>
+            <Text style={styles.menuLabel}>{routes[routeIndex]}</Text>
+          </GlassSurface>
+        </Pressable>
 
-        <GlassSurface style={styles.micButton}>
-          <Icon name="mic.fill" size={22} color="#FFFFFF" weight="semibold" />
-        </GlassSurface>
+        <Pressable
+          onPress={() => setMuted((value) => !value)}
+          accessibilityLabel={muted ? 'Unmute' : 'Mute'}
+        >
+          <GlassSurface style={styles.micButton}>
+            <Icon
+              name={muted ? 'mic.slash.fill' : 'mic.fill'}
+              size={22}
+              color="#FFFFFF"
+              weight="semibold"
+            />
+          </GlassSurface>
+        </Pressable>
 
-        <GlassSurface style={styles.menuPill}>
-          <Text style={styles.menuLabel}>1.0×</Text>
-        </GlassSurface>
+        <Pressable
+          onPress={() => setSpeedIndex((index) => (index + 1) % speeds.length)}
+          accessibilityLabel="Playback speed"
+        >
+          <GlassSurface style={styles.menuPill}>
+            <Text style={styles.menuLabel}>{speeds[speedIndex].toFixed(1)}×</Text>
+          </GlassSurface>
+        </Pressable>
       </View>
     </SafeAreaView>
   );

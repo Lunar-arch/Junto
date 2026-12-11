@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { Dot } from '@/components/Dot';
@@ -93,8 +93,19 @@ function parseColor(value: string): string {
     .join(', ');
 }
 
-export function DotShader({ size = 66, tint, background, interactive = false, onTap }: DotShaderProps) {
+export function DotShader({
+  size = 66,
+  tint,
+  background,
+  interactive = false,
+  onTap,
+}: DotShaderProps) {
   const [ready, setReady] = useState(false);
+  const web = useRef<any>(null);
+  const scale = useRef(new Animated.Value(1)).current;
+  const moved = useRef(false);
+  const lastSent = useRef(0);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const html = useMemo(() => {
     const body = parseColor(tint);
@@ -155,41 +166,10 @@ if (gl) {
   let lastTouch = Date.now();
   const started = Date.now();
 
-  canvas.addEventListener('touchstart', (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const touch = event.touches[0];
+  window.dotSetGaze = function (x, y) {
+    target = { x: x, y: y };
     lastTouch = Date.now();
-    target = {
-      x: ((touch.clientX - rect.left) / rect.width - 0.5) * 1.1,
-      y: ((touch.clientY - rect.top) / rect.height - 0.5) * 1.1,
-    };
-  }, { passive: true });
-
-  canvas.addEventListener('touchmove', (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const touch = event.touches[0];
-    lastTouch = Date.now();
-    target = {
-      x: ((touch.clientX - rect.left) / rect.width - 0.5) * 1.1,
-      y: ((touch.clientY - rect.top) / rect.height - 0.5) * 1.1,
-    };
-  }, { passive: true });
-
-  let touchStart = null;
-  canvas.addEventListener('touchstart', (event) => {
-    const touch = event.touches[0];
-    touchStart = { x: touch.clientX, y: touch.clientY, t: Date.now() };
-  }, { passive: true });
-  canvas.addEventListener('touchend', (event) => {
-    if (!touchStart) return;
-    const touch = event.changedTouches[0];
-    const moved = Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y);
-    const elapsed = Date.now() - touchStart.t;
-    touchStart = null;
-    if (moved < 8 && elapsed < 300 && window.ReactNativeWebView) {
-      window.ReactNativeWebView.postMessage('tap');
-    }
-  }, { passive: true });
+  };
 
   function frame() {
     const now = Date.now();
@@ -217,26 +197,88 @@ if (gl) {
 </html>`;
   }, [background, size, tint]);
 
+  const sendGaze = (x: number, y: number) => {
+    const now = Date.now();
+    if (now - lastSent.current < 33) return;
+    lastSent.current = now;
+    web.current?.injectJavaScript(`window.dotSetGaze && window.dotSetGaze(${x}, ${y}); true;`);
+  };
+
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        moved.current = false;
+        Animated.spring(scale, {
+          toValue: 1.22,
+          useNativeDriver: true,
+          speed: 40,
+          bounciness: 6,
+        }).start();
+      },
+      onPanResponderMove: (_event, gesture) => {
+        const radius = size / 2;
+        const distance = Math.hypot(gesture.dx, gesture.dy);
+        if (!moved.current && distance < radius * 0.92) return;
+        moved.current = true;
+        const x = Math.max(-1, Math.min(1, gesture.dx / radius)) * 0.55;
+        const y = Math.max(-1, Math.min(1, -gesture.dy / radius)) * 0.55;
+        sendGaze(x, y);
+      },
+      onPanResponderRelease: () => {
+        Animated.spring(scale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 30,
+          bounciness: 8,
+        }).start();
+        if (resetTimer.current) clearTimeout(resetTimer.current);
+        resetTimer.current = setTimeout(() => sendGaze(0, 0), 5000);
+        if (!moved.current) onTap?.();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(scale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 30,
+          bounciness: 8,
+        }).start();
+      },
+    })
+  ).current;
+
   return (
-    <View style={{ width: size, height: size, backgroundColor: background }}>
-      <View style={StyleSheet.absoluteFill}>
-        <Dot size={size} tint={tint} />
-      </View>
-      <WebView
-        onLoadEnd={() => setReady(true)}
-        source={{ html }}
-        style={{ width: size, height: size, backgroundColor: 'transparent', opacity: ready ? 1 : 0 }}
-        scrollEnabled={false}
-        bounces={false}
-        overScrollMode="never"
-        javaScriptEnabled
-        originWhitelist={['*']}
-        pointerEvents={interactive || onTap ? "auto" : "none"}
-        onMessage={(event) => {
-          if (event.nativeEvent.data === 'tap') onTap?.();
-        }}
-        androidLayerType="hardware"
-      />
+    <View
+      style={{ width: size, height: size }}
+      accessible={!!onTap}
+      accessibilityRole={onTap ? 'button' : undefined}
+      accessibilityLabel={onTap ? 'Voice mode' : undefined}
+      {...responder.panHandlers}
+    >
+      <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
+        <View style={StyleSheet.absoluteFill}>
+          <Dot size={size} tint={tint} />
+        </View>
+        <WebView
+          ref={web}
+          onLoadEnd={() => setReady(true)}
+          source={{ html }}
+          style={{
+            width: size,
+            height: size,
+            backgroundColor: 'transparent',
+            opacity: ready ? 1 : 0,
+          }}
+          scrollEnabled={false}
+          bounces={false}
+          overScrollMode="never"
+          javaScriptEnabled
+          originWhitelist={['*']}
+          pointerEvents="none"
+          androidLayerType="hardware"
+        />
+      </Animated.View>
     </View>
   );
 }

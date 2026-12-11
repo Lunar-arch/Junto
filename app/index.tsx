@@ -12,6 +12,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DotShader } from '@/components/DotShader';
+import { SessionListSkeleton } from '@/components/Skeleton';
 import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { normalizeHostURL, type HostConfig } from '@/networking/host';
@@ -153,17 +154,15 @@ export default function SessionsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.push('/voice')} accessibilityLabel="Voice mode">
-          <View style={styles.dotSlot}>
-            <DotShader
-              size={66}
-              tint={theme.accent}
-              background={theme.canvas}
-              interactive
-              onTap={() => router.push('/voice')}
-            />
-          </View>
-        </Pressable>
+        <View style={styles.dotSlot}>
+          <DotShader
+            size={66}
+            tint={theme.accent}
+            background={theme.canvas}
+            interactive
+            onTap={() => router.push('/voice')}
+          />
+        </View>
 
         <GlassSurface style={styles.searchPill}>
           <Pressable
@@ -251,9 +250,13 @@ export default function SessionsScreen() {
         <Text style={[styles.sectionTitle, { color: theme.text }]}>{tab === 'sessions' ? 'Sessions' : 'Bots'}</Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        {loading ? <ActivityIndicator color={theme.accent} style={styles.spinner} /> : null}
 
-        {tab === 'bots' ? (
+        {tab === 'sessions' && loading && visibleSessions.length === 0 ? (
+          <SessionListSkeleton
+            color={theme.scheme === 'dark' ? 'rgba(235,235,245,0.14)' : 'rgba(60,60,67,0.14)'}
+            background={theme.canvas}
+          />
+        ) : tab === 'bots' ? (
           <View style={styles.emptyRow}>
             <Icon name="person.crop.circle" size={20} color={theme.tertiary} />
             <Text style={[styles.emptyText, { color: theme.secondary }]}>No bots yet</Text>

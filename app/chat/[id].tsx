@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Pressable,
   StyleSheet,
@@ -12,7 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DotShader } from '@/components/DotShader';
+import { FadeInImage } from '@/components/FadeInImage';
 import { Icon } from '@/components/Icon';
+import { ChatTranscriptSkeleton } from '@/components/Skeleton';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { HermesGateway } from '@/networking/gateway';
 import type { HostConfig } from '@/networking/host';
@@ -38,6 +41,8 @@ function decodeMessage(raw: unknown, index: number): TranscriptMessage {
   return { id, role, text };
 }
 
+const imagePattern = /!\[[^\]]*\]\((https?:[^)]+)\)/;
+
 export default function ChatScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const router = useRouter();
@@ -45,8 +50,12 @@ export default function ChatScreen() {
   const [host, setHost] = useState<HostConfig | null>(null);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [draft, setDraft] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(id !== 'new');
   const [error, setError] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [showSkeleton, setShowSkeleton] = useState(id !== 'new');
+  const skeletonOpacity = useRef(new Animated.Value(1)).current;
+  const contentOpacity = useRef(new Animated.Value(id === 'new' ? 1 : 0)).current;
 
   const gateway = useMemo(() => (host ? new HermesGateway(host) : null), [host]);
 
@@ -76,65 +85,150 @@ export default function ChatScreen() {
     };
   }, [host, id]);
 
+  useEffect(() => {
+    if (loading) return;
+    if (!showSkeleton) {
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }).start();
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(skeletonOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setShowSkeleton(false));
+  }, [contentOpacity, loading, showSkeleton, skeletonOpacity]);
+
+  const submitText = useCallback(
+    async (text: string) => {
+      const value = text.trim();
+      if (!value || !gateway || !id) return;
+      try {
+        await gateway.connect();
+        await gateway.call('prompt.submit', {
+          session_id: id,
+          profile: host?.profile ?? null,
+          text: value,
+        });
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Send failed');
+      }
+    },
+    [gateway, host?.profile, id]
+  );
+
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text || !gateway || !id) return;
+    if (!text) return;
     setDraft('');
     setMessages((current) => [
       ...current,
       { id: `local-${Date.now()}`, role: 'user', text },
     ]);
-    try {
-      await gateway.connect();
-      await gateway.call('prompt.submit', {
-        session_id: id,
-        profile: host?.profile ?? null,
-        text,
-      });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Send failed');
-    }
-  }, [draft, gateway, host?.profile, id]);
+    await submitText(text);
+  }, [draft, submitText]);
+
+  const retry = useCallback(
+    async (message: TranscriptMessage) => {
+      setRetryingId(message.id);
+      await submitText(message.text);
+      setRetryingId(null);
+    },
+    [submitText]
+  );
+
+  const skeletonColor =
+    theme.scheme === 'dark' ? 'rgba(235,235,245,0.14)' : 'rgba(60,60,67,0.14)';
 
   return (
     <>
       <Stack.Screen options={{ title: title ?? (id === 'new' ? 'New chat' : 'Chat') }} />
       <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['bottom']}>
-        {loading ? <ActivityIndicator color={theme.accent} style={styles.spinner} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <FlatList
-          data={messages}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          keyboardDismissMode="interactive"
-          renderItem={({ item }) => {
-            const isUser = item.role === 'user';
-            if (isUser) {
-              return (
-                <View style={styles.userRow}>
-                  <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
-                    <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
+        <Animated.View style={{ flex: 1, opacity: contentOpacity }}>
+          <FlatList
+            data={messages}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.list}
+            keyboardDismissMode="interactive"
+            renderItem={({ item }) => {
+              const isUser = item.role === 'user';
+              if (isUser) {
+                const isRetrying = retryingId === item.id;
+                return (
+                  <View style={styles.userRow}>
+                    <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
+                      <Text style={[styles.userText, { color: theme.text }]}>{item.text}</Text>
+                    </View>
+                    <Pressable
+                      onPress={() => retry(item)}
+                      disabled={isRetrying}
+                      accessibilityLabel="Retry message"
+                      style={styles.retryRow}
+                    >
+                      {isRetrying ? (
+                        <ActivityIndicator size="small" color={theme.secondary} />
+                      ) : (
+                        <Icon name="arrow.clockwise" size={12} color={theme.secondary} />
+                      )}
+                      <Text style={[styles.retryLabel, { color: theme.secondary }]}>Retry</Text>
+                    </Pressable>
                   </View>
+                );
+              }
+
+              const match = item.text.match(imagePattern);
+              const body = match ? item.text.replace(match[0], '').trim() : item.text;
+
+              return (
+                <View style={styles.agentTurn}>
+                  <View style={styles.agentHeader}>
+                    <Icon name="sparkles" size={11} color={theme.accent} />
+                  </View>
+                  {body.length > 0 ? (
+                    <Text style={[styles.agentText, { color: theme.text }]}>{body}</Text>
+                  ) : null}
+                  {match ? (
+                    <FadeInImage
+                      uri={match[1]}
+                      width={280}
+                      height={170}
+                      radius={14}
+                      accent={theme.accent}
+                      placeholderColor={skeletonColor}
+                      style={{ marginTop: 8 }}
+                    />
+                  ) : null}
                 </View>
               );
-            }
-            return (
-              <View style={styles.agentTurn}>
-                <View style={styles.agentHeader}>
-                  <Icon name="sparkles" size={11} color={theme.accent} />
-                </View>
-                <Text style={[styles.agentText, { color: theme.text }]}>{item.text}</Text>
-              </View>
-            );
-          }}
-        />
+            }}
+          />
+        </Animated.View>
 
-        <Pressable
-          onPress={() => router.push('/voice')}
-          accessibilityLabel="Voice mode"
-          style={styles.dotHeader}
-        >
+        {showSkeleton ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: theme.canvas, opacity: skeletonOpacity },
+            ]}
+          >
+            <ChatTranscriptSkeleton color={skeletonColor} />
+          </Animated.View>
+        ) : null}
+
+        <View style={styles.dotHeader} pointerEvents="box-none">
           <DotShader
             size={66}
             tint={theme.accent}
@@ -142,7 +236,7 @@ export default function ChatScreen() {
             interactive
             onTap={() => router.push('/voice')}
           />
-        </Pressable>
+        </View>
 
         <View style={styles.controls}>
           <Pressable style={styles.controlChip} accessibilityLabel="Choose workspace path">
@@ -198,10 +292,9 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  spinner: { paddingTop: 16 },
   error: { color: '#FF453A', paddingHorizontal: 20, paddingTop: 8 },
   list: { paddingHorizontal: 16, paddingTop: 74, paddingBottom: 18, gap: 14 },
-  userRow: { alignItems: 'flex-end' },
+  userRow: { alignItems: 'flex-end', gap: 4 },
   userBubble: {
     maxWidth: '82%',
     borderRadius: 20,
@@ -209,6 +302,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   userText: { fontSize: 17, lineHeight: 22 },
+  retryRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  retryLabel: { fontSize: 12 },
   agentTurn: { gap: 4 },
   agentHeader: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   agentText: { fontSize: 17, lineHeight: 23 },
