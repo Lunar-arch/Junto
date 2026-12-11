@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActionSheetIOS,
@@ -6,6 +6,7 @@ import {
   Alert,
   Platform,
   Pressable,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,6 +20,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { DotShader } from '@/components/DotShader';
 import { ContextMenu, type MenuAnchor, type MenuItem } from '@/components/ContextMenu';
+import SettingsScreen from './settings';
 import { SessionListSkeleton } from '@/components/Skeleton';
 import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
@@ -61,6 +63,7 @@ export default function SessionsScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<'sessions' | 'bots'>('sessions');
   const [refreshing, setRefreshing] = useState(false);
   const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting');
@@ -281,8 +284,10 @@ export default function SessionsScreen() {
             />
           ) : null}
           <Pressable
-            onPress={() => router.push('/settings')}
             accessibilityLabel="Settings"
+            accessibilityRole="button"
+            hitSlop={12}
+            onPress={() => setSettingsOpen(true)}
             style={styles.avatar}
           >
             <Text style={styles.avatarLabel}>N</Text>
@@ -461,6 +466,23 @@ export default function SessionsScreen() {
         </View>
       </View>
 
+      <Modal
+        visible={settingsOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSettingsOpen(false)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }} edges={['top', 'bottom']}>
+          <View style={styles.settingsHeader}>
+            <Text style={[styles.settingsTitle, { color: theme.text }]}>Settings</Text>
+            <Pressable onPress={() => setSettingsOpen(false)} accessibilityLabel="Close settings">
+              <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '600' }}>Done</Text>
+            </Pressable>
+          </View>
+          <SettingsScreen />
+        </SafeAreaView>
+      </Modal>
+
       <ContextMenu
         visible={menu !== null}
         anchor={menu?.anchor ?? null}
@@ -482,6 +504,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 16,
   },
+  settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
+  settingsTitle: { fontSize: 20, fontWeight: '700' },
   connectionRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 26, paddingTop: 2 },
   connectionDot: { width: 7, height: 7, borderRadius: 4 },
   connectionLabel: { fontSize: 12 },
