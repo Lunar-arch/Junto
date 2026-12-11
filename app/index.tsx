@@ -475,22 +475,21 @@ export default function SessionsScreen() {
       </View>
 
       {settingsOpen ? (
-      <Modal
-        visible
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setSettingsOpen(false)}
-      >
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }} edges={['top', 'bottom']}>
+        <View style={[styles.settingsOverlay, { backgroundColor: theme.canvas }]}>
           <View style={styles.settingsHeader}>
             <Text style={[styles.settingsTitle, { color: theme.text }]}>Settings</Text>
-            <Pressable onPress={() => setSettingsOpen(false)} accessibilityLabel="Close settings">
+            <Pressable
+              onPressIn={() => setSettingsOpen(false)}
+              onPress={() => setSettingsOpen(false)}
+              hitSlop={12}
+              accessibilityLabel="Close settings"
+              style={styles.settingsDone}
+            >
               <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '600' }}>Done</Text>
             </Pressable>
           </View>
           <SettingsScreen />
-        </SafeAreaView>
-      </Modal>
+        </View>
       ) : null}
 
       <ContextMenu
@@ -506,6 +505,7 @@ export default function SessionsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
+    zIndex: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -514,6 +514,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 16,
   },
+  settingsOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, elevation: 1000 },
+  settingsDone: { paddingHorizontal: 4, paddingVertical: 6 },
   settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
   settingsTitle: { fontSize: 20, fontWeight: '700' },
   connectionRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 26, paddingTop: 2 },
