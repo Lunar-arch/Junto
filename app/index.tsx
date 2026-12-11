@@ -37,6 +37,7 @@ const utilityLinks = [
   { title: 'Memory', icon: 'brain.head.profile' },
   { title: 'Usage', icon: 'chart.bar' },
   { title: 'Projects', icon: 'folder', trailing: true },
+  { title: 'Settings', icon: 'gear' },
 ] as const;
 
 function relativeLabel(timestamp?: number): string | null {
@@ -290,8 +291,9 @@ export default function SessionsScreen() {
           accessibilityLabel="Settings"
           accessibilityRole="button"
           hitSlop={8}
+          onPressIn={() => setSettingsOpen(true)}
           onPress={() => setSettingsOpen(true)}
-          style={[styles.avatar, { marginLeft: 8, marginRight: 0 }]}
+          style={[styles.avatar, { marginLeft: 8, marginRight: 0, zIndex: 100 }]}
         >
           <Text style={styles.avatarLabel}>N</Text>
         </Pressable>
@@ -333,6 +335,10 @@ export default function SessionsScreen() {
               accessibilityLabel={link.title}
               style={({ pressed }) => [styles.utilityRow, pressed && { opacity: 0.5 }]}
               onPress={() => {
+                if (link.title === 'Settings') {
+                  setSettingsOpen(true);
+                  return;
+                }
                 if (link.title !== 'Projects' || Platform.OS !== 'ios') return;
                 const options = ['Cancel', 'All sessions', ...projects];
                 ActionSheetIOS.showActionSheetWithOptions(
@@ -468,8 +474,9 @@ export default function SessionsScreen() {
         </View>
       </View>
 
+      {settingsOpen ? (
       <Modal
-        visible={settingsOpen}
+        visible
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setSettingsOpen(false)}
@@ -484,6 +491,7 @@ export default function SessionsScreen() {
           <SettingsScreen />
         </SafeAreaView>
       </Modal>
+      ) : null}
 
       <ContextMenu
         visible={menu !== null}
