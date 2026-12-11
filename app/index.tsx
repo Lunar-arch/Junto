@@ -21,6 +21,7 @@ import { Icon } from '@/components/Icon';
 import { GlassSurface } from '@/glass/GlassSurface';
 import { normalizeHostURL, type HostConfig } from '@/networking/host';
 import { listSessions, sessionIdentifier, type SessionRow } from '@/networking/rest';
+import { cacheValue, readCached, sessionsCacheKey } from '@/storage/cache';
 import { clearHost, loadHost, saveHost } from '@/storage/secure';
 import { useTheme } from '@/theme/tokens';
 
@@ -76,8 +77,11 @@ export default function SessionsScreen() {
     try {
       const page = await listSessions(target);
       setSessions(page.sessions);
+      cacheValue(sessionsCacheKey(target.baseURL, target.profile), page.sessions);
       setConnection('online');
     } catch (cause) {
+      const cached = await readCached<SessionRow[]>(sessionsCacheKey(target.baseURL, target.profile));
+      if (cached && cached.length > 0) setSessions(cached);
       setError(cause instanceof Error ? cause.message : 'Failed to load sessions');
       setConnection('offline');
     } finally {

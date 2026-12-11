@@ -46,6 +46,7 @@ import type { HostConfig } from '@/networking/host';
 import { synthesizeSpeech, transcribeAudio } from '@/networking/audio';
 import { imageReference, uploadImage } from '@/networking/uploads';
 import { getSessionMessages } from '@/networking/rest';
+import { cacheValue, readCached, transcriptCacheKey } from '@/storage/cache';
 import { loadHost } from '@/storage/secure';
 import { useTheme } from '@/theme/tokens';
 
@@ -236,10 +237,20 @@ export default function ChatScreen() {
     setLoading(true);
     getSessionMessages(host, id)
       .then((rows) => {
-        if (!cancelled) setMessages(rows.map(decodeMessage));
+        if (cancelled) return;
+        const decoded = rows.map(decodeMessage);
+        setMessages(decoded);
+        cacheValue(transcriptCacheKey(host.baseURL, id), decoded);
       })
-      .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Failed to load');
+      .catch(async (cause) => {
+        if (cancelled) return;
+        const cached = await readCached<TranscriptMessage[]>(transcriptCacheKey(host.baseURL, id));
+        if (cached && cached.length > 0) {
+          setMessages(cached);
+          setError('Offline · showing the cached transcript');
+        } else {
+          setError(cause instanceof Error ? cause.message : 'Failed to load');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -447,14 +458,24 @@ export default function ChatScreen() {
       <Stack.Screen options={{ title: title ?? (id === 'new' ? 'New chat' : 'Chat') }} />
       <SafeAreaView style={[styles.screen, { backgroundColor: theme.canvas }]} edges={['bottom']}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={96}>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
         <Animated.View style={{ flex: 1, opacity: contentOpacity }}>
           <FlatList
             ref={listRef}
             data={liveTurn ? [...messages, liveTurn] : messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              error ? (
+                <Text
+                  style={[
+                    styles.error,
+                    error.startsWith('Offline') ? { color: theme.secondary } : null,
+                  ]}
+                >
+                  {error}
+                </Text>
+              ) : undefined
+            }
             keyboardDismissMode="interactive"
             scrollEventThrottle={32}
             onScroll={(event) => {
@@ -759,7 +780,7 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  error: { color: '#FF453A', paddingHorizontal: 20, paddingTop: 8 },
+  error: { color: '#FF453A', paddingHorizontal: 4, paddingBottom: 6 },
   list: { paddingHorizontal: 16, paddingTop: 74, paddingBottom: 18, gap: 14 },
   userRow: { alignItems: 'flex-end', gap: 4 },
   userBubble: {
