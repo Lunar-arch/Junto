@@ -371,7 +371,27 @@ export default function SessionsScreen() {
       />
       <View pointerEvents="box-none" style={[styles.bottomBar, { bottom: insets.bottom + 8 }]}>
         <GlassSurface style={styles.bottomBarGlass}>
-          <Pressable style={styles.barButton} accessibilityLabel="Menu">
+          <Pressable
+            style={styles.barButton}
+            accessibilityLabel="Menu"
+            onPress={() => {
+              if (Platform.OS !== 'ios') return;
+              ActionSheetIOS.showActionSheetWithOptions(
+                {
+                  options: ['Cancel', 'Settings', 'New chat', host ? 'Disconnect' : 'Connect'],
+                  cancelButtonIndex: 0,
+                  destructiveButtonIndex: host ? 3 : undefined,
+                },
+                (index) => {
+                  if (index === 1) router.push('/settings');
+                  if (index === 2) router.push({ pathname: '/chat/[id]', params: { id: 'new', title: 'New chat' } });
+                  if (index === 3) {
+                    if (host) disconnect();
+                  }
+                }
+              );
+            }}
+          >
             <Icon name="line.3.horizontal" size={22} color={theme.text} />
           </Pressable>
 
